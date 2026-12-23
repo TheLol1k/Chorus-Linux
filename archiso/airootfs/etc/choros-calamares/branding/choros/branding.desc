@@ -3,7 +3,7 @@ componentName: choros
 welcomeStyleCalamares: false
 welcomeExpandingLogo: true
 windowExpanding: normal
-windowSize: 1000px,640px
+windowSize: 1020px,650px
 windowPlacement: center
 
 strings:
@@ -14,10 +14,10 @@ strings:
     versionedName:       "ChorOS (Linux Chorus) 2026"
     shortVersionedName:  "ChorOS 2026"
     bootloaderEntryName: "ChorOS"
-    productUrl:          "https://github.com/TheLol1k"
-    supportUrl:          "https://github.com/TheLol1k"
-    knownIssuesUrl:      "https://github.com/TheLol1k"
-    releaseNotesUrl:     "https://github.com/TheLol1k"
+    productUrl:          "https://github.com/TheLol1k/Linux-Chorus"
+    supportUrl:          "https://github.com/TheLol1k/Linux-Chorus/issues"
+    knownIssuesUrl:      "https://github.com/TheLol1k/Linux-Chorus/issues"
+    releaseNotesUrl:     "https://github.com/TheLol1k/Linux-Chorus/releases"
 
 images:
     productLogo:         "choros-logo.svg"
@@ -26,9 +26,10 @@ images:
 
 slideshow:               "show.qml"
 slideshowAPI: 2
+stylesheet:              "stylesheet.qss"
 
 style:
-   sidebarBackground:    "#0d111c"
-   sidebarText:          "#cbd5e1"
-   sidebarTextSelect:    "#00f5d4"
-   sidebarTextHighlight: "#172033"
+   SidebarBackground:        "#0d111c"
+   SidebarText:              "#cbd5e1"
+   SidebarTextCurrent:       "#00f5d4"
+   SidebarBackgroundCurrent: "#162036"

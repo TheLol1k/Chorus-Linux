@@ -1,0 +1,134 @@
+/* ChorOS (Linux Chorus) Custom Calamares Theme */
+
+QWidget {
+    background-color: #131826;
+    color: #e2e8f0;
+    font-size: 13px;
+}
+
+QMainWindow, QDialog {
+    background-color: #0d111c;
+}
+
+/* Buttons */
+QPushButton {
+    background-color: #1c253b;
+    color: #f1f5f9;
+    border: 1px solid #2d3b5c;
+    border-radius: 8px;
+    padding: 7px 16px;
+    font-weight: 600;
+}
+
+QPushButton:hover {
+    background-color: #253250;
+    border-color: #38bdf8;
+}
+
+QPushButton:pressed {
+    background-color: #151c2e;
+}
+
+QPushButton:disabled {
+    background-color: #151a28;
+    color: #64748b;
+    border-color: #1e263b;
+}
+
+QPushButton#view-button-next,
+QPushButton#view-button-install {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #00c9b7, stop:0.55 #2b8cff, stop:1 #8b5cf6);
+    color: #ffffff;
+    border: none;
+}
+
+QPushButton#view-button-next:hover,
+QPushButton#view-button-install:hover {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #00e5d0, stop:0.55 #3ea0ff, stop:1 #9d74ff);
+}
+
+/* Inputs & Dropdowns */
+QLineEdit, QComboBox, QSpinBox, QPlainTextEdit, QTextEdit {
+    background-color: #0b0f1a;
+    color: #f8fafc;
+    border: 1px solid #26334f;
+    border-radius: 8px;
+    padding: 6px 10px;
+}
+
+QLineEdit:focus, QComboBox:focus {
+    border-color: #00f5d4;
+}
+
+QComboBox::drop-down {
+    border: none;
+    width: 24px;
+}
+
+QComboBox QAbstractItemView {
+    background-color: #0f1524;
+    color: #f1f5f9;
+    selection-background-color: #1e3a5f;
+    selection-color: #00f5d4;
+    border: 1px solid #2d3b5c;
+}
+
+/* Lists & Package Trees */
+QTreeView, QListView, QListWidget, QTableView {
+    background-color: #0f1422;
+    alternate-background-color: #131a2b;
+    color: #e2e8f0;
+    border: 1px solid #24304a;
+    border-radius: 10px;
+    padding: 4px;
+}
+
+QTreeView::item, QListView::item, QListWidget::item {
+    padding: 6px 8px;
+    border-radius: 6px;
+}
+
+QTreeView::item:selected, QListView::item:selected, QListWidget::item:selected {
+    background-color: #1b2c4a;
+    color: #00f5d4;
+}
+
+QTreeView::item:hover, QListView::item:hover, QListWidget::item:hover {
+    background-color: #172136;
+}
+
+/* Progress Bar */
+QProgressBar {
+    background-color: #0b0f1a;
+    border: 1px solid #26334f;
+    border-radius: 8px;
+    text-align: center;
+    color: #ffffff;
+    height: 18px;
+}
+
+QProgressBar::chunk {
+    border-radius: 7px;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #00f5d4, stop:0.5 #2ea8ff, stop:1 #8a5cff);
+}
+
+/* Scrollbars */
+QScrollBar:vertical {
+    background: transparent;
+    width: 8px;
+    margin: 2px;
+}
+
+QScrollBar::handle:vertical {
+    background: #2b3a59;
+    border-radius: 4px;
+    min-height: 24px;
+}
+
+QScrollBar::handle:vertical:hover {
+    background: #38bdf8;
+}
+
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+    height: 0px;
+}
