@@ -1,37 +1,73 @@
 pkgname=choros-limine-theme
 pkgver=1.0.0
 pkgrel=1
-pkgdesc="ChorOS (Linux Chorus) Limine bootloader theme and UEFI dual-boot installer"
+pkgdesc="ChorOS (Linux Chorus) Limine bootloader theme, dual-boot installer and kernel sync hook"
 arch=('any')
 license=('MIT')
 depends=('bash' 'limine' 'efibootmgr')
 
 package() {
   local wp_dir="${startdir}/../../assets/wallpapers"
-  install -dm755 "${pkgdir}/usr/share/choros/limine"
+  install -dm755 "${pkgdir}/usr/share/choros/limine" "${pkgdir}/usr/local/bin" "${pkgdir}/usr/share/libalpm/hooks"
   install -Dm644 "${wp_dir}/choros-waves.jpg" "${pkgdir}/usr/share/choros/limine/choros-boot.jpg"
 
-  install -dm755 "${pkgdir}/usr/local/bin"
+  # Pacman hook to keep kernel & initramfs synced to ESP on every kernel update
+  cat > "${pkgdir}/usr/share/libalpm/hooks/95-choros-limine-sync.hook" <<'HOOK'
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = linux-cachyos
+Target = linux
+
+[Action]
+Description = Syncing ChorOS kernel and initramfs to Limine ESP...
+When = PostTransaction
+Exec = /usr/local/bin/choros-sync-limine-kernel
+HOOK
+
+  cat > "${pkgdir}/usr/local/bin/choros-sync-limine-kernel" <<'SYNC'
+#!/usr/bin/env bash
+set -euo pipefail
+
+ESP_DIR="/boot"
+if mountpoint -q /boot/efi 2>/dev/null || [ -d /boot/efi/EFI ]; then
+  ESP_DIR="/boot/efi"
+fi
+
+mkdir -p "${ESP_DIR}/choros"
+for f in vmlinuz-linux-cachyos initramfs-linux-cachyos.img vmlinuz-linux initramfs-linux.img amd-ucode.img intel-ucode.img; do
+  if [ -f "/boot/${f}" ]; then
+    cp -f "/boot/${f}" "${ESP_DIR}/choros/${f}"
+  fi
+done
+SYNC
+  chmod +x "${pkgdir}/usr/local/bin/choros-sync-limine-kernel"
+
   cat > "${pkgdir}/usr/local/bin/choros-setup-limine" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 
 ESP_DIR="/boot"
-if [ -d /boot/efi/EFI ]; then
+if mountpoint -q /boot/efi 2>/dev/null || [ -d /boot/efi/EFI ]; then
   ESP_DIR="/boot/efi"
 fi
 
 echo "[ChorOS] Installing Limine bootloader to ${ESP_DIR}..."
-mkdir -p "${ESP_DIR}/EFI/limine" "${ESP_DIR}/limine"
+mkdir -p "${ESP_DIR}/EFI/limine" "${ESP_DIR}/limine" "${ESP_DIR}/choros"
 
 if [ -f /usr/share/limine/BOOTX64.EFI ]; then
-  cp /usr/share/limine/BOOTX64.EFI "${ESP_DIR}/EFI/limine/BOOTX64.EFI"
-  mkdir -p "${ESP_DIR}/EFI/BOOT"
-  cp /usr/share/limine/BOOTX64.EFI "${ESP_DIR}/EFI/BOOT/BOOTX64.EFI"
+  cp -f /usr/share/limine/BOOTX64.EFI "${ESP_DIR}/EFI/limine/BOOTX64.EFI"
+  # Never overwrite an existing fallback EFI/BOOT/BOOTX64.EFI (protects Windows 11 dual-boot)
+  if [ ! -f "${ESP_DIR}/EFI/BOOT/BOOTX64.EFI" ]; then
+    mkdir -p "${ESP_DIR}/EFI/BOOT"
+    cp /usr/share/limine/BOOTX64.EFI "${ESP_DIR}/EFI/BOOT/BOOTX64.EFI"
+  fi
 fi
 
-# Copy ChorOS Limine wallpaper
-cp /usr/share/choros/limine/choros-boot.jpg "${ESP_DIR}/limine/choros-boot.jpg"
+# Copy ChorOS Limine wallpaper and sync kernel/initramfs onto ESP
+cp -f /usr/share/choros/limine/choros-boot.jpg "${ESP_DIR}/limine/choros-boot.jpg"
+/usr/local/bin/choros-sync-limine-kernel
 
 # Detect root UUID and filesystem
 ROOT_DEV="$(findmnt -n -o SOURCE / | sed 's/\[.*\]//')"
@@ -54,18 +90,17 @@ fi
 # Detect kernel image name (prefer linux-cachyos, fallback to linux)
 VMLINUZ="vmlinuz-linux-cachyos"
 INITRAMFS="initramfs-linux-cachyos.img"
-if [ ! -f "/boot/${VMLINUZ}" ] && [ -f "/boot/vmlinuz-linux" ]; then
+if [ ! -f "${ESP_DIR}/choros/${VMLINUZ}" ] && [ -f "${ESP_DIR}/choros/vmlinuz-linux" ]; then
   VMLINUZ="vmlinuz-linux"
   INITRAMFS="initramfs-linux.img"
 fi
 
-# Build microcode lines
 UCODE_LINES=""
-if [ -f "/boot/amd-ucode.img" ]; then
-  UCODE_LINES="${UCODE_LINES}    module_path: boot():/amd-ucode.img"$'\n'
+if [ -f "${ESP_DIR}/choros/amd-ucode.img" ]; then
+  UCODE_LINES="${UCODE_LINES}    module_path: boot():/choros/amd-ucode.img"$'\n'
 fi
-if [ -f "/boot/intel-ucode.img" ]; then
-  UCODE_LINES="${UCODE_LINES}    module_path: boot():/intel-ucode.img"$'\n'
+if [ -f "${ESP_DIR}/choros/intel-ucode.img" ]; then
+  UCODE_LINES="${UCODE_LINES}    module_path: boot():/choros/intel-ucode.img"$'\n'
 fi
 
 LIMINE_CONF="${ESP_DIR}/limine/limine.conf"
@@ -91,8 +126,8 @@ term_palette_bright: 334155;fb7185;34d399;fbbf24;60a5fa;a855f7;22d3ee;ffffff
 
 /ChorOS (Linux Chorus)
     protocol: linux
-    kernel_path: boot():/${VMLINUZ}
-${UCODE_LINES}    module_path: boot():/${INITRAMFS}
+    kernel_path: boot():/choros/${VMLINUZ}
+${UCODE_LINES}    module_path: boot():/choros/${INITRAMFS}
     cmdline: ${KERNEL_OPTS}
 CONF
 
@@ -106,10 +141,9 @@ if [ -f "${ESP_DIR}/EFI/Microsoft/Boot/bootmgfw.efi" ]; then
 WINCONF
 fi
 
-# Also keep a copy at /boot/limine.conf for compatibility
-cp "${LIMINE_CONF}" "${ESP_DIR}/limine.conf"
+cp -f "${LIMINE_CONF}" "${ESP_DIR}/limine.conf"
 
-# Register UEFI boot entry if efibootmgr and /sys/firmware/efi are available
+# Register UEFI boot entry cleanly
 if [ -d /sys/firmware/efi/efivars ]; then
   ESP_SRC="$(findmnt -n -o SOURCE "${ESP_DIR}" | sed 's/\[.*\]//')"
   ESP_DISK="$(lsblk -no pkname "${ESP_SRC}" 2>/dev/null | head -n1 || true)"
