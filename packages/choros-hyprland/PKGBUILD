@@ -41,13 +41,13 @@ input {
     }
 }
 
-# Look & Feel (ChorOS Cyan -> Purple gradient)
+# Look & Feel (ChorOS Monochrome Dark-Gray & White)
 general {
     gaps_in = 6
     gaps_out = 12
     border_size = 2
-    col.active_border = rgba(00f5d4ee) rgba(2ea8ffee) rgba(8a5cffee) 45deg
-    col.inactive_border = rgba(334155aa)
+    col.active_border = rgba(f5f5f5ee) rgba(9ca3afee) 45deg
+    col.inactive_border = rgba(2a2d34aa)
     resize_on_border = true
     layout = dwindle
 }

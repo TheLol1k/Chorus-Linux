@@ -1236,16 +1236,25 @@ class ChorosInstaller(QMainWindow):
 
         self.lbl_de_sec = QLabel("", objectName="sectionLabel")
         lay.addWidget(self.lbl_de_sec)
-        de_grid = QGridLayout()
-        de_grid.setSpacing(8)
+        de_split = QHBoxLayout()
+        de_split.setSpacing(12)
+        de_left = QVBoxLayout()
+        de_left.setSpacing(6)
         self.de_btns = {}
-        for i, (k, name, desc, _) in enumerate(DES):
+        for k, name, desc, _ in DES:
             btn = QPushButton(f"{name}\n{desc}", objectName="card")
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(lambda _, key=k: self.select_de(key))
-            de_grid.addWidget(btn, i // 2, i % 2)
+            de_left.addWidget(btn)
             self.de_btns[k] = btn
-        lay.addLayout(de_grid)
+        de_split.addLayout(de_left, 5)
+
+        self.de_preview = QLabel()
+        self.de_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.de_preview.setMinimumSize(360, 210)
+        self.de_preview.setStyleSheet("background:#0b0f1a; border:1px solid #26334f; border-radius:12px; padding:6px;")
+        de_split.addWidget(self.de_preview, 6)
+        lay.addLayout(de_split)
 
         self.lbl_gpu_sec = QLabel("", objectName="sectionLabel")
         lay.addWidget(self.lbl_gpu_sec)
@@ -1294,6 +1303,9 @@ class ChorosInstaller(QMainWindow):
         for key, btn in self.de_btns.items():
             btn.setProperty("selected", key == k)
             btn.style().unpolish(btn); btn.style().polish(btn)
+        img_path = ASSETS_DIR / "desktops" / f"{k}.png"
+        if img_path.exists():
+            self.de_preview.setPixmap(QPixmap(str(img_path)).scaled(380, 215, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
 
     def select_gpu(self, k):
         self.cfg["gpu"] = k
