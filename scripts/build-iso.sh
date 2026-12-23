@@ -42,4 +42,7 @@ echo "==> Building ChorOS (Linux Chorus) Live ISO..."
 mkarchiso -v -w "${WORK_DIR}" -o "${OUT_DIR}" "${ARCHISO_DIR}"
 
 echo "==> Done! ISO image(s) in ${OUT_DIR}:"
+if [ -n "${SUDO_USER:-}" ]; then
+  chown -R "${SUDO_USER}:${SUDO_USER}" "${OUT_DIR}"
+fi
 ls -lh "${OUT_DIR}"/*.iso

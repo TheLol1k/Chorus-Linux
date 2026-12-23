@@ -3,7 +3,9 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ISO_FILE="$(ls -t "${ROOT_DIR}/out/"*.iso 2>/dev/null | head -n1 || true)"
-DISK_IMG="${ROOT_DIR}/out/choros-test-disk.qcow2"
+VM_DIR="${HOME}/.cache/choros-vm"
+DISK_IMG="${VM_DIR}/choros-test-disk.qcow2"
+VARS_IMG="${VM_DIR}/OVMF_VARS.4m.fd"
 
 if ! command -v qemu-system-x86_64 &>/dev/null; then
   echo "ERROR: QEMU not found. Install it first:"
@@ -16,24 +18,31 @@ if [ -z "${ISO_FILE}" ]; then
   exit 1
 fi
 
+mkdir -p "${VM_DIR}"
+
 if [ ! -f "${DISK_IMG}" ]; then
   qemu-img create -f qcow2 "${DISK_IMG}" 32G
 fi
 
 OVMF_CODE="/usr/share/edk2/x64/OVMF_CODE.4m.fd"
-[ -f "${OVMF_CODE}" ] || OVMF_CODE="/usr/share/edk2-ovmf/x64/OVMF_CODE.fd"
+OVMF_VARS_SRC="/usr/share/edk2/x64/OVMF_VARS.4m.fd"
+if [ ! -f "${VARS_IMG}" ] && [ -f "${OVMF_VARS_SRC}" ]; then
+  cp "${OVMF_VARS_SRC}" "${VARS_IMG}"
+fi
 
 KVM_FLAG=""
 if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
   KVM_FLAG="-enable-kvm -cpu host"
 fi
 
-echo "==> Booting ${ISO_FILE} in QEMU (UEFI)..."
+echo "==> Booting ${ISO_FILE} in QEMU (UEFI q35)..."
 qemu-system-x86_64 \
+  -machine q35 \
   ${KVM_FLAG} \
   -m 4096 \
   -smp 4 \
-  -bios "${OVMF_CODE}" \
+  -drive if=pflash,format=raw,readonly=on,file="${OVMF_CODE}" \
+  -drive if=pflash,format=raw,file="${VARS_IMG}" \
   -cdrom "${ISO_FILE}" \
   -drive file="${DISK_IMG}",format=qcow2,if=virtio \
   -vga virtio \
