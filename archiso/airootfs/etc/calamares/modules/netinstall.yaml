@@ -20,7 +20,7 @@
         - choros-hyprland
         - xdg-desktop-portal-hyprland
         - polkit-kde-agent
-        - kitty
+        - alacritty
         - swaybg
         - grim
         - slurp

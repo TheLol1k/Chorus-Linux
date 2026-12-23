@@ -53,7 +53,7 @@
 
 ### Приложения и повседневный набор
 * **Опционально в разделе «Пакеты»:** Discord, Telegram, Steam (+ GameMode & MangoHud), Spotify (`spotify-launcher`).
-* **Обязательно из коробки:** `Mousepad`, `KCalc`, `KolourPaint`, `Dolphin`, `GParted`, `Gwenview`, `VLC`, `Ark` (`7zip`/`unrar`/`zip`), `Okular`, `Spectacle`, `fastfetch`, `btop`, `yay` и полный набор шрифтов (`noto-fonts`, `emoji`, `JetBrains Mono Nerd`).
+* **Обязательно из коробки:** полупрозрачный **Alacritty** (`opacity = 0.75`, `fastfetch` при запуске), `Mousepad`, `KCalc`, `KolourPaint`, `Dolphin`, `GParted`, `Gwenview`, `VLC`, `Ark` (`7zip`/`unrar`/`zip`), `Okular`, `Spectacle`, `fastfetch`, `btop`, `yay` и полный набор шрифтов (`noto-fonts`, `emoji`, `JetBrains Mono Nerd`).
 
 ---
 

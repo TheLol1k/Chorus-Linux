@@ -5,7 +5,7 @@ pkgdesc="ChorOS (Linux Chorus) default Hyprland + Noctalia Shell configuration"
 arch=('any')
 license=('MIT')
 depends=('hyprland' 'xdg-desktop-portal-hyprland' 'polkit-kde-agent' 'swaybg' 'grim' 'slurp' 'wl-clipboard')
-optdepends=('noctalia-shell: Noctalia desktop shell for Hyprland' 'kitty: Default terminal')
+optdepends=('noctalia-shell: Noctalia desktop shell for Hyprland' 'alacritty: Default terminal')
 
 package() {
   install -dm755 "${pkgdir}/etc/skel/.config/hypr"
@@ -91,7 +91,7 @@ misc {
 
 # Keybindings
 $mainMod = SUPER
-$terminal = kitty
+$terminal = alacritty
 $fileManager = dolphin
 
 bind = $mainMod, Return, exec, $terminal

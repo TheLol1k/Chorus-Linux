@@ -36,6 +36,7 @@ kde-gtk-config
 breeze
 breeze-gtk
 sddm
+alacritty
 konsole
 dolphin
 mousepad

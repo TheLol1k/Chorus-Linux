@@ -7,7 +7,41 @@ license=('MIT')
 depends=('bash')
 
 package() {
-  install -dm755 "${pkgdir}/usr/local/bin"
+  install -dm755 "${pkgdir}/usr/local/bin" "${pkgdir}/etc/choros" "${pkgdir}/etc/skel/.config/alacritty"
+
+  # Semi-transparent Alacritty config (matches user's 0.75 opacity & Ctrl+C/V bindings)
+  cat > "${pkgdir}/etc/skel/.config/alacritty/alacritty.toml" <<'ALACRITTY'
+[window]
+opacity = 0.75
+blur = true
+padding = { x = 10, y = 8 }
+decorations = "Full"
+
+[colors.primary]
+background = "#0b0f1a"
+foreground = "#e2e8f0"
+
+[terminal.shell]
+program = "/usr/bin/bash"
+args = ["--rcfile", "/etc/choros/alacritty-bashrc", "-i"]
+
+[keyboard]
+bindings = [
+    { key = 46, mods = "Control", action = "Copy" },
+    { key = 47, mods = "Control", action = "Paste" },
+    { key = 46, mods = "Control|Shift", chars = "\u0003" },
+]
+ALACRITTY
+
+  cat > "${pkgdir}/etc/choros/alacritty-bashrc" <<'ABASH'
+if [[ -r ~/.bashrc ]]; then
+    source ~/.bashrc
+fi
+
+if command -v fastfetch >/dev/null 2>&1; then
+    fastfetch
+fi
+ABASH
 
   cat > "${pkgdir}/usr/local/bin/choros-postinstall" <<'EOF'
 #!/usr/bin/env bash
@@ -58,7 +92,11 @@ grep -q '^BROWSER=' /etc/environment 2>/dev/null && \
   sed -i "s|^BROWSER=.*|BROWSER=${BROWSER_BIN}|" /etc/environment || \
   echo "BROWSER=${BROWSER_BIN}" >> /etc/environment
 
-# 4. Configure default dark theme & ChorOS Dark wallpaper for GNOME
+grep -q '^TERMINAL=' /etc/environment 2>/dev/null && \
+  sed -i "s|^TERMINAL=.*|TERMINAL=alacritty|" /etc/environment || \
+  echo "TERMINAL=alacritty" >> /etc/environment
+
+# 4. Configure default dark theme, Alacritty & ChorOS Dark wallpaper for GNOME
 if command -v gsettings &>/dev/null || [ -d /usr/share/glib-2.0/schemas ]; then
   mkdir -p /etc/dconf/profile /etc/dconf/db/local.d
   cat > /etc/dconf/profile/user <<'DCONF'
@@ -73,22 +111,29 @@ color-scheme='prefer-dark'
 picture-uri='file:///usr/share/backgrounds/choros/default.jpg'
 picture-uri-dark='file:///usr/share/backgrounds/choros/default.jpg'
 picture-options='zoom'
+
+[org/gnome/desktop/default-applications/terminal]
+exec='alacritty'
 DCONF
   command -v dconf &>/dev/null && dconf update || true
 fi
 
-# 5. Configure default dark wallpaper for KDE Plasma
+# 5. Configure default dark theme & Alacritty for KDE Plasma
 mkdir -p /etc/skel/.config
 cat > /etc/skel/.config/kdeglobals <<'KDE'
 [General]
 ColorScheme=BreezeDark
+TerminalApplication=alacritty
 
 [KDE]
 LookAndFeelPackage=org.kde.breezedark.desktop
 KDE
 
-# 6. Configure default dark wallpaper for Xfce
+# 6. Configure default dark wallpaper & Alacritty for Xfce
 mkdir -p /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml
+cat > /etc/skel/.config/xfce4/helpers.rc <<'XFCEH'
+TerminalEmulator=alacritty
+XFCEH
 cat > /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml <<'XFCE'
 <?xml version="1.0" encoding="UTF-8"?>
 <channel name="xfce4-desktop" version="1.0">
