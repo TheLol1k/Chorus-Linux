@@ -48,21 +48,26 @@ EOF
   install -Dm644 "${assets_dir}/choros-logo.svg" "${pkgdir}/usr/share/pixmaps/choros-logo.svg"
   install -Dm644 "${assets_dir}/choros-logo.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/choros-logo.svg"
 
-  # Custom ChorOS 3-wave "C" pure ASCII logo for fastfetch (cyan -> blue -> purple, no text)
+  # Custom ChorOS 3-wave "C" shaded ASCII logo (CachyOS-style density, cyan -> blue -> purple)
   cat > "${pkgdir}/usr/share/choros/fastfetch-logo.txt" <<'ASCII'
-$1          _..---====---.._
-$1       .-'                '-.
-$1     .'   _..---======---._  \
-$1    /   .'                 `-'
-$2   /   /    _..---===--.
-$2  |   |   .'   _..--''
-$2  |   |  |   .'
-$2  |   |  `--'
-$3   \   \    _..---._
-$3    \   `--'        `---..__  ,
-$3     `.                     `/
-$3       `-._             _.-'
-$3           `''---===---''`
+$1              ..:-====---:..
+$1           .-=++++++=====-----:.
+$1        .:=++++++=======---------.
+$1       :+++++++++===------------:.
+$1     .=++++++-:.         ...::.
+$2    .+++++-.   ..:::..
+$2    =+++:  .:======-..
+$2   -++: .-=+++====.
+$2   =+..-+++======.
+$2  ..:+++++++==---
+$2   -++++-..
+$2   =++:  ..:::..
+$3   ...-++++====--..
+$3     ---=====------:..     ...-::.
+$3         .:-===-------:::------:.
+$3            .:----------------.
+$3               .::---------:.
+$3                   ......
 ASCII
 
   # Default Fastfetch configuration
