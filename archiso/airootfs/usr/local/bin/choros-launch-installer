@@ -4,6 +4,11 @@ set -u
 LOG_FILE="/tmp/choros-calamares.log"
 sudo cp -rf /etc/choros-calamares/. /etc/calamares/ 2>/dev/null || true
 
+# Compatibility symlink when Arch extra bumps kpmcore (.so.14) ahead of cachyos-calamares (.so.13)
+if [ ! -e /usr/lib/libkpmcore.so.13 ] && [ -e /usr/lib/libkpmcore.so.14 ]; then
+  sudo ln -sf /usr/lib/libkpmcore.so.14 /usr/lib/libkpmcore.so.13 2>/dev/null || true
+fi
+
 if [ -n "${DISPLAY:-}" ] && command -v xhost >/dev/null 2>&1; then
   xhost +SI:localuser:root >/dev/null 2>&1 || true
 fi
