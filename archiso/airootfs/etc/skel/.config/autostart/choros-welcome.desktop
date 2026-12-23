@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ChorOS Live Welcome & Language Picker
+Exec=/usr/local/bin/choros-launch-installer --choose-lang
+Icon=/usr/share/pixmaps/choros-logo.svg
+Terminal=false
+OnlyShowIn=KDE;
+X-KDE-Autostart-Phase=2

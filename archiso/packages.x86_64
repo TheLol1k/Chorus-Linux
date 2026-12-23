@@ -9,6 +9,7 @@ mkinitcpio-archiso
 syslinux
 efibootmgr
 limine
+zram-generator
 arch-install-scripts
 
 # === CachyOS & AUR ===

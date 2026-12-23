@@ -1,0 +1,8 @@
+[Compositing]
+LatencyPolicy=Low
+AnimationSpeed=0
+
+[Plugins]
+blurEnabled=false
+contrastEnabled=false
+kwin4_effect_translucencyEnabled=false

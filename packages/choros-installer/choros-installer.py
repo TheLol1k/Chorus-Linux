@@ -5,212 +5,519 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
-from PyQt6.QtCore import Qt, QThread, pyqtSignal, QSize
-from PyQt6.QtGui import QFont, QPixmap, QIcon
+from PyQt6.QtCore import Qt, QThread, pyqtSignal
+from PyQt6.QtGui import QPixmap, QIcon
 from PyQt6.QtWidgets import (
-    QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
-    QLabel, QPushButton, QStackedWidget, QFrame, QLineEdit, QComboBox,
-    QProgressBar, QTextEdit, QMessageBox, QScrollArea, QSizePolicy
+    QApplication, QMainWindow, QDialog, QWidget, QVBoxLayout, QHBoxLayout,
+    QGridLayout, QLabel, QPushButton, QStackedWidget, QFrame, QLineEdit,
+    QComboBox, QProgressBar, QTextEdit, QMessageBox, QScrollArea
 )
 
 ASSETS_DIR = Path("/usr/share/choros/installer")
 
+LANGUAGES = [
+    ("ru", "Русский", "ru_RU.UTF-8", "us", "ru"),
+    ("en", "English", "en_US.UTF-8", "us", "ru"),
+    ("uk", "Українська", "uk_UA.UTF-8", "us", "uk"),
+    ("de", "Deutsch", "de_DE.UTF-8", "de", "us"),
+    ("fr", "Français", "fr_FR.UTF-8", "fr", "us"),
+    ("es", "Español", "es_ES.UTF-8", "es", "us"),
+    ("pl", "Polski", "pl_PL.UTF-8", "pl", "us"),
+    ("tr", "Türkçe", "tr_TR.UTF-8", "tr", "us"),
+]
+
+KEYBOARDS = [
+    ("us", "English (US)"),
+    ("ru", "Русская (RU)"),
+    ("uk", "Українська (UA)"),
+    ("de", "Deutsch (DE)"),
+    ("fr", "Français (FR)"),
+    ("es", "Español (ES)"),
+    ("pl", "Polski (PL)"),
+    ("tr", "Türkçe (TR)"),
+]
+
+TRANSLATIONS = {
+    "ru": {
+        "win_title": "Установщик ChorOS (Linux Chorus)",
+        "choose_lang_title": "Выберите язык ChorOS",
+        "choose_lang_sub": "На этом языке запустится установщик и настроится система",
+        "continue": "Продолжить →",
+        "try_live": "Сначала попробовать Live",
+        "steps": ["1. Добро пожаловать", "2. Диск и разделы", "3. Браузер", "4. Пакеты", "5. Пользователь", "6. Сводка", "7. Установка"],
+        "back": "← Назад",
+        "next": "Далее →",
+        "install_now": "Установить ChorOS →",
+        "installing": "Установка...",
+        "reboot": "Перезагрузить",
+        "welcome_h": "Добро пожаловать в ChorOS (Linux Chorus)",
+        "welcome_s": "Быстрый дистрибутив на базе Arch + CachyOS с красивым загрузчиком Limine и выбором окружения.",
+        "lang_sec": "ЯЗЫК УСТАНОВЩИКА И СИСТЕМЫ",
+        "kb_sec": "РАСКЛАДКА КЛАВИАТУРЫ (ПЕРЕКЛЮЧЕНИЕ: ALT + SHIFT)",
+        "kb_primary": "Основная раскладка:",
+        "kb_secondary": "Дополнительная раскладка:",
+        "kb_none": "Только одна раскладка",
+        "diag_sec": "ПРОВЕРКА СИСТЕМЫ",
+        "net_ok": "✓ Интернет подключён",
+        "net_err": "⚠ Нет интернета — подключите сеть!",
+        "efi_ok": "✓ Режим загрузки: UEFI x86_64",
+        "efi_warn": "⚠ Загрузка в BIOS (рекомендуется UEFI)",
+        "limine_ok": "✓ Загрузчик: Limine + автодетект Windows 11",
+        "disk_h": "Диск и разметка",
+        "disk_s": "Выберите чистую установку на диск или безопасный Dual-boot рядом с Windows 11.",
+        "erase_card": "Стереть диск (Btrfs + Limine)\nПолная установка на выбранный SSD/HDD",
+        "dual_card": "Рядом с Windows 11 (Dual-boot)\nУказать существующий EFI и раздел под ChorOS",
+        "browser_h": "Выбор браузера по умолчанию",
+        "browser_s": "Выбранный браузер автоматически настроится по умолчанию и на клавишу Win + W.",
+        "pkg_h": "Пакеты и компоненты",
+        "pkg_s": "Выберите окружение рабочего стола, драйвера видеокарты и нужные приложения.",
+        "de_sec": "ОКРУЖЕНИЕ РАБОЧЕГО СТОЛА",
+        "gpu_sec": "ДРАЙВЕРА ВИДЕОКАРТЫ",
+        "apps_sec": "ДОПОЛНИТЕЛЬНЫЕ ПРИЛОЖЕНИЯ",
+        "user_h": "Учётная запись",
+        "user_s": "Создайте пользователя с правами администратора (wheel).",
+        "sum_h": "Сводка перед установкой",
+        "sum_s": "Проверьте параметры — после нажатия «Установить ChorOS» начнётся разметка диска.",
+        "inst_h": "Установка ChorOS (Linux Chorus)",
+        "inst_s": "Быстрый. Стильный. Твой. Настраиваем систему, ядро, окружение и красивый Limine...",
+        "confirm_t": "Подтверждение установки",
+        "confirm_b": "Начать установку ChorOS (Linux Chorus)? Выбранный диск/раздел будет отформатирован.",
+        "done_t": "ChorOS установлен!",
+        "done_b": "ChorOS успешно установлен! Можно перезагружать компьютер.",
+    },
+    "en": {
+        "win_title": "ChorOS (Linux Chorus) Installer",
+        "choose_lang_title": "Choose ChorOS Language",
+        "choose_lang_sub": "The installer and your installed system will use this language",
+        "continue": "Continue →",
+        "try_live": "Try Live Session First",
+        "steps": ["1. Welcome", "2. Disk & Partitions", "3. Browser", "4. Packages", "5. User Account", "6. Summary", "7. Installing"],
+        "back": "← Back",
+        "next": "Next →",
+        "install_now": "Install ChorOS →",
+        "installing": "Installing...",
+        "reboot": "Reboot Now",
+        "welcome_h": "Welcome to ChorOS (Linux Chorus)",
+        "welcome_s": "Fast Arch + CachyOS based Linux distribution with themed Limine bootloader and custom installer.",
+        "lang_sec": "INSTALLER & SYSTEM LANGUAGE",
+        "kb_sec": "KEYBOARD LAYOUT (SWITCH: ALT + SHIFT)",
+        "kb_primary": "Primary layout:",
+        "kb_secondary": "Secondary layout:",
+        "kb_none": "Single layout only",
+        "diag_sec": "SYSTEM CHECK",
+        "net_ok": "✓ Internet connected",
+        "net_err": "⚠ No internet — please connect!",
+        "efi_ok": "✓ Boot mode: UEFI x86_64",
+        "efi_warn": "⚠ BIOS mode (UEFI recommended)",
+        "limine_ok": "✓ Bootloader: Limine + Windows 11 auto-detect",
+        "disk_h": "Disk & Partitions",
+        "disk_s": "Choose a clean disk install or safe Dual-boot alongside Windows 11.",
+        "erase_card": "Erase Disk (Btrfs + Limine)\nClean install on the selected SSD/HDD",
+        "dual_card": "Alongside Windows 11 (Dual-boot)\nSelect existing EFI and target partition",
+        "browser_h": "Default Browser",
+        "browser_s": "Selected browser will be set as system default and bound to Win + W.",
+        "pkg_h": "Packages & Components",
+        "pkg_s": "Choose your desktop environment, GPU drivers, and optional apps.",
+        "de_sec": "DESKTOP ENVIRONMENT",
+        "gpu_sec": "GPU DRIVERS",
+        "apps_sec": "OPTIONAL APPLICATIONS",
+        "user_h": "User Account",
+        "user_s": "Create your administrator user account (wheel).",
+        "sum_h": "Installation Summary",
+        "sum_s": "Review your choices before formatting and installing ChorOS.",
+        "inst_h": "Installing ChorOS (Linux Chorus)",
+        "inst_s": "Fast. Stylish. Yours. Configuring kernel, desktop, browser, and Limine...",
+        "confirm_t": "Confirm Installation",
+        "confirm_b": "Start installing ChorOS (Linux Chorus)? The selected disk/partition will be formatted.",
+        "done_t": "ChorOS Installed!",
+        "done_b": "ChorOS has been installed successfully! You can reboot now.",
+    },
+    "uk": {
+        "win_title": "Встановлювач ChorOS (Linux Chorus)",
+        "choose_lang_title": "Оберіть мову ChorOS",
+        "choose_lang_sub": "Цією мовою запуститься встановлювач і налаштується система",
+        "continue": "Продовжити →",
+        "try_live": "Спочатку спробувати Live",
+        "steps": ["1. Вітаємо", "2. Диск і розділи", "3. Браузер", "4. Пакети", "5. Користувач", "6. Підсумок", "7. Встановлення"],
+        "back": "← Назад",
+        "next": "Далі →",
+        "install_now": "Встановити ChorOS →",
+        "installing": "Встановлення...",
+        "reboot": "Перезавантажити",
+        "welcome_h": "Вітаємо у ChorOS (Linux Chorus)",
+        "welcome_s": "Швидкий дистрибутив на базі Arch + CachyOS з красивим завантажувачем Limine.",
+        "lang_sec": "МОВА ВСТАНОВЛЮВАЧА ТА СИСТЕМИ",
+        "kb_sec": "РОЗКЛАДКА КЛАВІАТУРИ (ПЕРЕМИКАННЯ: ALT + SHIFT)",
+        "kb_primary": "Основна розкладка:",
+        "kb_secondary": "Додаткова розкладка:",
+        "kb_none": "Тільки одна розкладка",
+        "diag_sec": "ПЕРЕВІРКА СИСТЕМИ",
+        "net_ok": "✓ Інтернет підключено",
+        "net_err": "⚠ Немає інтернету!",
+        "efi_ok": "✓ Режим завантаження: UEFI x86_64",
+        "efi_warn": "⚠ Режим BIOS (рекомендовано UEFI)",
+        "limine_ok": "✓ Завантажувач: Limine + автовиявлення Windows 11",
+        "disk_h": "Диск і розділи",
+        "disk_s": "Оберіть чисте встановлення або Dual-boot поруч із Windows 11.",
+        "erase_card": "Стерти диск (Btrfs + Limine)\nЧисте встановлення на обраний SSD/HDD",
+        "dual_card": "Поруч із Windows 11 (Dual-boot)\nОбрати існуючий EFI та розділ для ChorOS",
+        "browser_h": "Браузер за замовчуванням",
+        "browser_s": "Обраний браузер відкриватиметься за клавішею Win + W.",
+        "pkg_h": "Пакети та компоненти",
+        "pkg_s": "Оберіть оточення, драйвери відеокарти та програми.",
+        "de_sec": "ОТОЧЕННЯ РОБОЧОГО СТОЛУ",
+        "gpu_sec": "ДРАЙВЕРИ ВІДЕОКАРТИ",
+        "apps_sec": "ДОДАТКОВІ ПРОГРАМИ",
+        "user_h": "Обліковий запис",
+        "user_s": "Створіть користувача з правами адміністратора (wheel).",
+        "sum_h": "Підсумок перед встановленням",
+        "sum_s": "Перевірте параметри перед форматуванням диска.",
+        "inst_h": "Встановлення ChorOS (Linux Chorus)",
+        "inst_s": "Налаштовуємо систему, ядро, оточення та Limine...",
+        "confirm_t": "Підтвердження",
+        "confirm_b": "Почати встановлення ChorOS? Обраний диск/розділ буде відформатовано.",
+        "done_t": "ChorOS встановлено!",
+        "done_b": "ChorOS успішно встановлено! Можна перезавантажувати ПК.",
+    },
+    "de": {
+        "win_title": "ChorOS (Linux Chorus) Installer",
+        "choose_lang_title": "Sprache für ChorOS wählen",
+        "choose_lang_sub": "Der Installer und das System verwenden diese Sprache",
+        "continue": "Weiter →",
+        "try_live": "Live-System testen",
+        "steps": ["1. Willkommen", "2. Festplatte", "3. Browser", "4. Pakete", "5. Benutzer", "6. Übersicht", "7. Installation"],
+        "back": "← Zurück",
+        "next": "Weiter →",
+        "install_now": "ChorOS installieren →",
+        "installing": "Installiere...",
+        "reboot": "Neu starten",
+        "welcome_h": "Willkommen bei ChorOS (Linux Chorus)",
+        "welcome_s": "Schnelle Arch + CachyOS Distribution mit Limine-Bootloader.",
+        "lang_sec": "INSTALLER- & SYSTEMSPRACHE",
+        "kb_sec": "TASTATURLAYOUT (WECHSEL: ALT + SHIFT)",
+        "kb_primary": "Primäres Layout:",
+        "kb_secondary": "Zweites Layout:",
+        "kb_none": "Nur ein Layout",
+        "diag_sec": "SYSTEMPRÜFUNG",
+        "net_ok": "✓ Internet verbunden",
+        "net_err": "⚠ Kein Internet!",
+        "efi_ok": "✓ Startmodus: UEFI x86_64",
+        "efi_warn": "⚠ BIOS-Modus (UEFI empfohlen)",
+        "limine_ok": "✓ Bootloader: Limine + Windows 11 Erkennung",
+        "disk_h": "Festplatte & Partitionen",
+        "disk_s": "Saubere Installation oder sicherer Dual-Boot neben Windows 11.",
+        "erase_card": "Festplatte löschen (Btrfs + Limine)\nKomplette Installation auf SSD/HDD",
+        "dual_card": "Neben Windows 11 (Dual-Boot)\nBestehende EFI- & Zielpartition wählen",
+        "browser_h": "Standardbrowser",
+        "browser_s": "Der gewählte Browser wird als Standard und auf Win + W gesetzt.",
+        "pkg_h": "Pakete & Komponenten",
+        "pkg_s": "Desktop, GPU-Treiber und optionale Apps auswählen.",
+        "de_sec": "DESKTOP-UMGEBUNG",
+        "gpu_sec": "GRAFIKTREIBER",
+        "apps_sec": "OPTIONALE APPS",
+        "user_h": "Benutzerkonto",
+        "user_s": "Administrator-Benutzerkonto erstellen (wheel).",
+        "sum_h": "Zusammenfassung",
+        "sum_s": "Auswahl vor der Installation prüfen.",
+        "inst_h": "ChorOS wird installiert",
+        "inst_s": "Kernel, Desktop, Browser und Limine werden eingerichtet...",
+        "confirm_t": "Installation bestätigen",
+        "confirm_b": "ChorOS jetzt installieren? Das gewählte Ziel wird formatiert.",
+        "done_t": "ChorOS installiert!",
+        "done_b": "ChorOS wurde erfolgreich installiert!",
+    },
+    "fr": {
+        "win_title": "Installateur ChorOS (Linux Chorus)",
+        "choose_lang_title": "Choisir la langue de ChorOS",
+        "choose_lang_sub": "L'installateur et le système utiliseront cette langue",
+        "continue": "Continuer →",
+        "try_live": "Essayer la session Live",
+        "steps": ["1. Bienvenue", "2. Disque", "3. Navigateur", "4. Paquets", "5. Utilisateur", "6. Résumé", "7. Installation"],
+        "back": "← Retour",
+        "next": "Suivant →",
+        "install_now": "Installer ChorOS →",
+        "installing": "Installation...",
+        "reboot": "Redémarrer",
+        "welcome_h": "Bienvenue sur ChorOS (Linux Chorus)",
+        "welcome_s": "Distribution rapide basée sur Arch + CachyOS avec Limine.",
+        "lang_sec": "LANGUE DE L'INSTALLATEUR ET DU SYSTÈME",
+        "kb_sec": "CLAVIER (CHANGEMENT : ALT + SHIFT)",
+        "kb_primary": "Disposition principale :",
+        "kb_secondary": "Disposition secondaire :",
+        "kb_none": "Une seule disposition",
+        "diag_sec": "VÉRIFICATION DU SYSTÈME",
+        "net_ok": "✓ Internet connecté",
+        "net_err": "⚠ Pas d'internet !",
+        "efi_ok": "✓ Mode UEFI x86_64",
+        "efi_warn": "⚠ Mode BIOS (UEFI recommandé)",
+        "limine_ok": "✓ Chargeur : Limine + détection Windows 11",
+        "disk_h": "Disque et partitions",
+        "disk_s": "Installation complète ou Dual-boot avec Windows 11.",
+        "erase_card": "Effacer le disque (Btrfs + Limine)\nInstallation propre sur le SSD/HDD",
+        "dual_card": "À côté de Windows 11 (Dual-boot)\nChoisir EFI existant et partition cible",
+        "browser_h": "Navigateur par défaut",
+        "browser_s": "Le navigateur choisi sera lié à Win + W.",
+        "pkg_h": "Paquets et composants",
+        "pkg_s": "Choisissez votre bureau, pilotes GPU et applications.",
+        "de_sec": "ENVIRONNEMENT DE BUREAU",
+        "gpu_sec": "PILOTES GRAPHIQUES",
+        "apps_sec": "APPLICATIONS OPTIONNELLES",
+        "user_h": "Compte utilisateur",
+        "user_s": "Créez votre compte administrateur (wheel).",
+        "sum_h": "Résumé",
+        "sum_s": "Vérifiez vos choix avant l'installation.",
+        "inst_h": "Installation de ChorOS",
+        "inst_s": "Configuration du noyau, bureau et Limine...",
+        "confirm_t": "Confirmer",
+        "confirm_b": "Lancer l'installation de ChorOS ?",
+        "done_t": "ChorOS installé !",
+        "done_b": "ChorOS est installé ! Vous pouvez redémarrer.",
+    },
+    "es": {
+        "win_title": "Instalador de ChorOS (Linux Chorus)",
+        "choose_lang_title": "Elige el idioma de ChorOS",
+        "choose_lang_sub": "El instalador y el sistema usarán este idioma",
+        "continue": "Continuar →",
+        "try_live": "Probar sesión Live",
+        "steps": ["1. Bienvenida", "2. Disco", "3. Navegador", "4. Paquetes", "5. Usuario", "6. Resumen", "7. Instalación"],
+        "back": "← Atrás",
+        "next": "Siguiente →",
+        "install_now": "Instalar ChorOS →",
+        "installing": "Instalando...",
+        "reboot": "Reiniciar",
+        "welcome_h": "Bienvenido a ChorOS (Linux Chorus)",
+        "welcome_s": "Distribución rápida basada en Arch + CachyOS con Limine.",
+        "lang_sec": "IDIOMA DEL INSTALADOR Y DEL SISTEMA",
+        "kb_sec": "TECLADO (CAMBIO: ALT + SHIFT)",
+        "kb_primary": "Distribución principal:",
+        "kb_secondary": "Distribución secundaria:",
+        "kb_none": "Solo una distribución",
+        "diag_sec": "COMPROBACIÓN DEL SISTEMA",
+        "net_ok": "✓ Internet conectado",
+        "net_err": "⚠ Sin conexión a internet",
+        "efi_ok": "✓ Modo UEFI x86_64",
+        "efi_warn": "⚠ Modo BIOS (se recomienda UEFI)",
+        "limine_ok": "✓ Arranque: Limine + detección de Windows 11",
+        "disk_h": "Disco y particiones",
+        "disk_s": "Instalación limpia o Dual-boot seguro con Windows 11.",
+        "erase_card": "Borrar disco (Btrfs + Limine)\nInstalación limpia en SSD/HDD",
+        "dual_card": "Junto a Windows 11 (Dual-boot)\nElegir EFI existente y partición",
+        "browser_h": "Navegador predeterminado",
+        "browser_s": "El navegador elegido se abrirá con Win + W.",
+        "pkg_h": "Paquetes y componentes",
+        "pkg_s": "Elige escritorio, drivers GPU y aplicaciones.",
+        "de_sec": "ENTORNO DE ESCRITORIO",
+        "gpu_sec": "DRIVERS DE VIDEO",
+        "apps_sec": "APLICACIONES OPCIONALES",
+        "user_h": "Cuenta de usuario",
+        "user_s": "Crea tu cuenta de administrador (wheel).",
+        "sum_h": "Resumen",
+        "sum_s": "Revisa tus opciones antes de instalar.",
+        "inst_h": "Instalando ChorOS",
+        "inst_s": "Configurando kernel, escritorio y Limine...",
+        "confirm_t": "Confirmar instalación",
+        "confirm_b": "¿Iniciar instalación de ChorOS?",
+        "done_t": "¡ChorOS instalado!",
+        "done_b": "¡ChorOS se instaló correctamente! Ya puedes reiniciar.",
+    },
+    "pl": {
+        "win_title": "Instalator ChorOS (Linux Chorus)",
+        "choose_lang_title": "Wybierz język ChorOS",
+        "choose_lang_sub": "Instalator i system będą używać tego języka",
+        "continue": "Dalej →",
+        "try_live": "Najpierw przetestuj Live",
+        "steps": ["1. Powitanie", "2. Dysk", "3. Przeglądarka", "4. Pakiety", "5. Użytkownik", "6. Podsumowanie", "7. Instalacja"],
+        "back": "← Wstecz",
+        "next": "Dalej →",
+        "install_now": "Zainstaluj ChorOS →",
+        "installing": "Instalowanie...",
+        "reboot": "Uruchom ponownie",
+        "welcome_h": "Witamy w ChorOS (Linux Chorus)",
+        "welcome_s": "Szybka dystrybucja Arch + CachyOS z bootloaderem Limine.",
+        "lang_sec": "JĘZYK INSTALATORA I SYSTEMU",
+        "kb_sec": "UKŁAD KLAWIATURY (ZMIANA: ALT + SHIFT)",
+        "kb_primary": "Główny układ:",
+        "kb_secondary": "Dodatkowy układ:",
+        "kb_none": "Tylko jeden układ",
+        "diag_sec": "SPRAWDZENIE SYSTEMU",
+        "net_ok": "✓ Połączono z internetem",
+        "net_err": "⚠ Brak internetu!",
+        "efi_ok": "✓ Tryb UEFI x86_64",
+        "efi_warn": "⚠ Tryb BIOS (zalecane UEFI)",
+        "limine_ok": "✓ Bootloader: Limine + wykrywanie Windows 11",
+        "disk_h": "Dysk i partycje",
+        "disk_s": "Czysta instalacja lub Dual-boot obok Windows 11.",
+        "erase_card": "Wyczyść dysk (Btrfs + Limine)\nPełna instalacja na SSD/HDD",
+        "dual_card": "Obok Windows 11 (Dual-boot)\nWybierz istniejące EFI i partycję",
+        "browser_h": "Domyślna przeglądarka",
+        "browser_s": "Wybrana przeglądarka będzie przypisana do Win + W.",
+        "pkg_h": "Pakiety i komponenty",
+        "pkg_s": "Wybierz środowisko, sterowniki GPU i aplikacje.",
+        "de_sec": "ŚRODOWISKO GRAFICZNE",
+        "gpu_sec": "STEROWNIKI GPU",
+        "apps_sec": "DODATKOWE APLIKACJE",
+        "user_h": "Konto użytkownika",
+        "user_s": "Utwórz konto administratora (wheel).",
+        "sum_h": "Podsumowanie",
+        "sum_s": "Sprawdź ustawienia przed instalacją.",
+        "inst_h": "Instalowanie ChorOS",
+        "inst_s": "Konfiguracja jądra, pulpitu i Limine...",
+        "confirm_t": "Potwierdzenie",
+        "confirm_b": "Rozpocząć instalację ChorOS?",
+        "done_t": "ChorOS zainstalowany!",
+        "done_b": "ChorOS został pomyślnie zainstalowany!",
+    },
+    "tr": {
+        "win_title": "ChorOS (Linux Chorus) Kurulumu",
+        "choose_lang_title": "ChorOS Dilini Seçin",
+        "choose_lang_sub": "Kurulum ve sistem bu dili kullanacaktır",
+        "continue": "Devam Et →",
+        "try_live": "Önce Live Dene",
+        "steps": ["1. Hoş Geldiniz", "2. Disk", "3. Tarayıcı", "4. Paketler", "5. Kullanıcı", "6. Özet", "7. Kurulum"],
+        "back": "← Geri",
+        "next": "İleri →",
+        "install_now": "ChorOS Kur →",
+        "installing": "Kuruluyor...",
+        "reboot": "Yeniden Başlat",
+        "welcome_h": "ChorOS'a Hoş Geldiniz (Linux Chorus)",
+        "welcome_s": "Limine önyükleyicili hızlı Arch + CachyOS tabanlı dağıtım.",
+        "lang_sec": "KURULUM VE SİSTEM DİLİ",
+        "kb_sec": "KLAVYE DÜZENİ (DEĞİŞTİRME: ALT + SHIFT)",
+        "kb_primary": "Birincil düzen:",
+        "kb_secondary": "İkincil düzen:",
+        "kb_none": "Sadece tek düzen",
+        "diag_sec": "SİSTEM KONTROLÜ",
+        "net_ok": "✓ İnternet bağlı",
+        "net_err": "⚠ İnternet bağlantısı yok!",
+        "efi_ok": "✓ UEFI x86_64 modu",
+        "efi_warn": "⚠ BIOS modu (UEFI önerilir)",
+        "limine_ok": "✓ Önyükleyici: Limine + Windows 11 algılama",
+        "disk_h": "Disk ve Bölümler",
+        "disk_s": "Temiz kurulum veya Windows 11 yanında Dual-boot seçin.",
+        "erase_card": "Diski Sil (Btrfs + Limine)\nSeçilen diske temiz kurulum",
+        "dual_card": "Windows 11 Yanına (Dual-boot)\nMevcut EFI ve hedef bölümü seç",
+        "browser_h": "Varsayılan Tarayıcı",
+        "browser_s": "Seçilen tarayıcı Win + W kısayoluna atanır.",
+        "pkg_h": "Paketler ve Bileşenler",
+        "pkg_s": "Masaüstü ortamı, GPU sürücüsü ve uygulamaları seçin.",
+        "de_sec": "MASAÜSTÜ ORTAMI",
+        "gpu_sec": "GPU SÜRÜCÜLERİ",
+        "apps_sec": "EK UYGULAMALAR",
+        "user_h": "Kullanıcı Hesabı",
+        "user_s": "Yönetici hesabınızı oluşturun (wheel).",
+        "sum_h": "Kurulum Özeti",
+        "sum_s": "Kuruluma başlamadan önce seçimleri kontrol edin.",
+        "inst_h": "ChorOS Kuruluyor",
+        "inst_s": "Çekirdek, masaüstü ve Limine yapılandırılıyor...",
+        "confirm_t": "Kurulumu Onayla",
+        "confirm_b": "ChorOS kurulumu başlatılsın mı?",
+        "done_t": "ChorOS Kuruldu!",
+        "done_b": "ChorOS başarıyla kuruldu! Yeniden başlatabilirsiniz.",
+    },
+}
+
 QSS = """
-QMainWindow, QWidget#root {
+QMainWindow, QDialog, QWidget#root {
     background-color: #0b0f1a;
     color: #e2e8f0;
     font-family: "Inter", "Noto Sans", sans-serif;
     font-size: 13px;
 }
-QFrame#sidebar {
-    background-color: #0f1422;
-    border-right: 1px solid #1e293b;
-}
-QFrame#footer {
-    background-color: #0f1422;
-    border-top: 1px solid #1e293b;
-}
-QFrame#panel {
-    background-color: #131826;
-}
-QLabel#brandTitle {
-    font-size: 20px;
-    font-weight: 800;
-    color: #00f5d4;
-}
-QLabel#brandSub {
-    font-size: 11px;
-    color: #94a3b8;
-}
-QLabel#stepTitle {
-    font-size: 20px;
-    font-weight: 700;
-    color: #f8fafc;
-}
-QLabel#stepSub {
-    font-size: 12px;
-    color: #94a3b8;
-}
-QLabel#sectionLabel {
-    font-size: 11px;
-    font-weight: 700;
-    color: #38bdf8;
-    letter-spacing: 1px;
-}
+QFrame#sidebar { background-color: #0f1422; border-right: 1px solid #1e293b; }
+QFrame#footer { background-color: #0f1422; border-top: 1px solid #1e293b; }
+QFrame#panel { background-color: #131826; }
+QLabel#brandTitle { font-size: 20px; font-weight: 800; color: #00f5d4; }
+QLabel#brandSub { font-size: 11px; color: #94a3b8; }
+QLabel#stepTitle { font-size: 20px; font-weight: 700; color: #f8fafc; }
+QLabel#stepSub { font-size: 12px; color: #94a3b8; }
+QLabel#sectionLabel { font-size: 11px; font-weight: 700; color: #38bdf8; letter-spacing: 1px; }
 QPushButton#navBtn {
-    text-align: left;
-    padding: 10px 14px;
-    border-radius: 10px;
-    border: 1px solid transparent;
-    background-color: transparent;
-    color: #94a3b8;
-    font-weight: 500;
+    text-align: left; padding: 10px 14px; border-radius: 10px;
+    border: 1px solid transparent; background-color: transparent;
+    color: #94a3b8; font-weight: 500;
 }
-QPushButton#navBtn:hover {
-    background-color: #172033;
-    color: #e2e8f0;
-}
+QPushButton#navBtn:hover { background-color: #172033; color: #e2e8f0; }
 QPushButton#navBtn[active="true"] {
-    background-color: #15263d;
-    border: 1px solid #00d4ff;
-    color: #00f5d4;
-    font-weight: 700;
+    background-color: #15263d; border: 1px solid #00d4ff;
+    color: #00f5d4; font-weight: 700;
 }
-QPushButton#navBtn[done="true"] {
-    color: #cbd5e1;
-}
+QPushButton#navBtn[done="true"] { color: #cbd5e1; }
 QPushButton#card {
-    text-align: left;
-    padding: 12px 14px;
-    border-radius: 12px;
-    background-color: #182034;
-    border: 1px solid #26334f;
-    color: #e2e8f0;
+    text-align: left; padding: 11px 14px; border-radius: 12px;
+    background-color: #182034; border: 1px solid #26334f; color: #e2e8f0;
 }
-QPushButton#card:hover {
-    background-color: #1e2942;
-    border-color: #38bdf8;
-}
+QPushButton#card:hover { background-color: #1e2942; border-color: #38bdf8; }
 QPushButton#card[selected="true"] {
-    background-color: #162942;
-    border: 2px solid #00f5d4;
-    color: #ffffff;
+    background-color: #162942; border: 2px solid #00f5d4; color: #ffffff;
 }
 QPushButton#primaryBtn {
     background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #00c9b7, stop:0.55 #2b8cff, stop:1 #8b5cf6);
-    color: #ffffff;
-    border: none;
-    border-radius: 10px;
-    padding: 9px 20px;
-    font-weight: 700;
+    color: #ffffff; border: none; border-radius: 10px; padding: 9px 20px; font-weight: 700;
 }
 QPushButton#primaryBtn:hover {
     background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #00e5d0, stop:0.55 #429eff, stop:1 #9d74ff);
 }
-QPushButton#primaryBtn:disabled {
-    background: #1e293b;
-    color: #64748b;
-}
+QPushButton#primaryBtn:disabled { background: #1e293b; color: #64748b; }
 QPushButton#secondaryBtn {
-    background-color: #1b2438;
-    color: #e2e8f0;
-    border: 1px solid #2d3c5c;
-    border-radius: 10px;
-    padding: 9px 18px;
-    font-weight: 600;
+    background-color: #1b2438; color: #e2e8f0; border: 1px solid #2d3c5c;
+    border-radius: 10px; padding: 9px 18px; font-weight: 600;
 }
-QPushButton#secondaryBtn:hover {
-    background-color: #24314d;
-    border-color: #38bdf8;
-}
-QPushButton#secondaryBtn:disabled {
-    color: #475569;
-    border-color: #1e293b;
-}
-QFrame#infoBox {
-    background-color: #172034;
-    border: 1px solid #26334f;
-    border-radius: 12px;
-    padding: 10px;
-}
-QFrame#accentBox {
-    background-color: #112636;
-    border: 1px solid #0ea5e9;
-    border-radius: 12px;
-}
+QPushButton#secondaryBtn:hover { background-color: #24314d; border-color: #38bdf8; }
+QPushButton#secondaryBtn:disabled { color: #475569; border-color: #1e293b; }
+QFrame#infoBox { background-color: #172034; border: 1px solid #26334f; border-radius: 12px; padding: 10px; }
+QFrame#accentBox { background-color: #112636; border: 1px solid #0ea5e9; border-radius: 12px; }
 QLineEdit, QComboBox {
-    background-color: #0b0f1a;
-    color: #f8fafc;
-    border: 1px solid #2a3959;
-    border-radius: 10px;
-    padding: 8px 12px;
-    font-size: 13px;
+    background-color: #0b0f1a; color: #f8fafc; border: 1px solid #2a3959;
+    border-radius: 10px; padding: 8px 12px; font-size: 13px;
 }
-QLineEdit:focus, QComboBox:focus {
-    border-color: #00f5d4;
-}
+QLineEdit:focus, QComboBox:focus { border-color: #00f5d4; }
 QComboBox QAbstractItemView {
-    background-color: #0f1422;
-    color: #f1f5f9;
-    selection-background-color: #1d3557;
-    selection-color: #00f5d4;
+    background-color: #0f1422; color: #f1f5f9;
+    selection-background-color: #1d3557; selection-color: #00f5d4;
 }
 QProgressBar {
-    background-color: #0b0f1a;
-    border: 1px solid #26334f;
-    border-radius: 8px;
-    height: 16px;
-    text-align: center;
-    color: #ffffff;
-    font-weight: 700;
+    background-color: #0b0f1a; border: 1px solid #26334f; border-radius: 8px;
+    height: 16px; text-align: center; color: #ffffff; font-weight: 700;
 }
 QProgressBar::chunk {
     border-radius: 7px;
     background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #00f5d4, stop:0.5 #2ea8ff, stop:1 #8a5cff);
 }
 QTextEdit#logView {
-    background-color: #090c14;
-    color: #94a3b8;
-    border: 1px solid #1e293b;
-    border-radius: 10px;
-    font-family: "JetBrainsMono Nerd Font", monospace;
-    font-size: 11px;
-    padding: 8px;
+    background-color: #090c14; color: #94a3b8; border: 1px solid #1e293b;
+    border-radius: 10px; font-family: "JetBrainsMono Nerd Font", monospace; font-size: 11px; padding: 8px;
 }
-QScrollArea {
-    border: none;
-    background: transparent;
-}
+QScrollArea { border: none; background: transparent; }
 """
 
 BROWSERS = [
-    ("astra-browser-bin", "Astra Browser", "По умолчанию · AdBlock + низкое ОЗУ", "browsers/astra-browser.png",
-     "Основной браузер ChorOS от TheLol1k: встроенный AdBlock, оптимизация ОЗУ и тёмный космический стиль."),
-    ("astra-lite-bin", "Astra Lite", "Ультралёгкий · Тема Luna", "browsers/astra-lite.png",
-     "Облегчённая версия Astra с минимальным потреблением памяти для максимальной скорости."),
-    ("floria-bin", "Floria Browser", "Наборы вкладок · BellienSystem", "browsers/floria.png",
-     "Браузер от BellienSystem с запоминанием открытых вкладок в наборы для работы, учёбы и игр."),
-    ("firefox", "Mozilla Firefox", "Классика · Arch extra", "browsers/firefox.svg",
-     "Классический открытый браузер из официальных репозиториев Arch Linux с поддержкой всех расширений."),
+    ("astra-browser-bin", "Astra Browser", "AdBlock + Low RAM · TheLol1k", "browsers/astra-browser.png",
+     "Основной браузер ChorOS: встроенный AdBlock, оптимизация ОЗУ и тёмный стиль."),
+    ("astra-lite-bin", "Astra Lite", "Ultra-light · Luna Theme", "browsers/astra-lite.png",
+     "Облегчённая версия Astra с минимальным потреблением памяти."),
+    ("floria-bin", "Floria Browser", "Tab Sets · BellienSystem", "browsers/floria.png",
+     "Браузер от BellienSystem с умными наборами вкладок для работы, учёбы и игр."),
+    ("firefox", "Mozilla Firefox", "Classic · Arch extra", "browsers/firefox.svg",
+     "Классический открытый браузер из официальных репозиториев Arch Linux."),
 ]
 
 DES = [
-    ("kde", "KDE Plasma", "Современный, гибкий, привычный после Windows (SDDM)",
+    ("kde", "KDE Plasma", "Breeze Dark + Dolphin (SDDM)",
      ["plasma-meta", "sddm", "konsole", "kde-gtk-config", "breeze-gtk"]),
-    ("hyprland", "Hyprland + Noctalia", "Тайлинговый Wayland с Noctalia Shell и 10 столами",
+    ("hyprland", "Hyprland + Noctalia", "Wayland tiling + Noctalia + 10 workspaces",
      ["hyprland", "choros-hyprland", "xdg-desktop-portal-hyprland", "polkit-kde-agent", "swaybg", "grim", "slurp", "wl-clipboard", "wofi", "sddm"]),
-    ("gnome", "GNOME", "Минималистичный и плавный интерфейс (GDM)",
+    ("gnome", "GNOME", "Clean dark UI (GDM)",
      ["gnome", "gnome-tweaks", "gdm"]),
-    ("xfce", "Xfce", "Классический, максимально лёгкий и быстрый (SDDM)",
+    ("xfce", "Xfce", "Ultra-fast lightweight desktop (SDDM)",
      ["xfce4", "xfce4-goodies", "sddm"]),
 ]
 
 GPUS = [
-    ("nvidia", "NVIDIA (RTX / GTX)", "nvidia-open-dkms + Vulkan + Wayland modeset",
+    ("nvidia", "NVIDIA (RTX / GTX)", "nvidia-open-dkms + Wayland modeset",
      ["nvidia-open-dkms", "nvidia-utils", "lib32-nvidia-utils", "nvidia-settings"]),
     ("amd", "AMD Radeon", "Mesa + Vulkan RADV + lib32",
      ["mesa", "lib32-mesa", "vulkan-radeon", "lib32-vulkan-radeon", "xf86-video-amdgpu"]),
-    ("intel", "Intel / Виртуальная машина", "Mesa + Vulkan Intel (универсальный)",
+    ("intel", "Intel / VM", "Mesa + Vulkan Intel",
      ["mesa", "lib32-mesa", "vulkan-intel", "lib32-vulkan-intel"]),
 ]
 
@@ -241,13 +548,9 @@ BASE_PACKAGES = [
 
 def detect_disks():
     try:
-        out = subprocess.check_output(
-            ["lsblk", "-J", "-d", "-o", "NAME,SIZE,MODEL,TYPE"],
-            text=True, stderr=subprocess.DEVNULL
-        )
-        data = json.loads(out)
+        out = subprocess.check_output(["lsblk", "-J", "-d", "-o", "NAME,SIZE,MODEL,TYPE"], text=True, stderr=subprocess.DEVNULL)
         disks = []
-        for d in data.get("blockdevices", []):
+        for d in json.loads(out).get("blockdevices", []):
             if d.get("type") == "disk" and not d["name"].startswith(("loop", "sr", "zram")):
                 model = (d.get("model") or "Disk").strip()
                 disks.append((f"/dev/{d['name']}", f"/dev/{d['name']} — {d.get('size', '?')} ({model})"))
@@ -258,13 +561,9 @@ def detect_disks():
 
 def detect_partitions():
     try:
-        out = subprocess.check_output(
-            ["lsblk", "-J", "-l", "-o", "NAME,SIZE,FSTYPE,PARTTYPENAME,TYPE"],
-            text=True, stderr=subprocess.DEVNULL
-        )
-        data = json.loads(out)
+        out = subprocess.check_output(["lsblk", "-J", "-l", "-o", "NAME,SIZE,FSTYPE,TYPE"], text=True, stderr=subprocess.DEVNULL)
         parts = []
-        for p in data.get("blockdevices", []):
+        for p in json.loads(out).get("blockdevices", []):
             if p.get("type") == "part":
                 fs = p.get("fstype") or "unformatted"
                 parts.append((f"/dev/{p['name']}", f"/dev/{p['name']} — {p.get('size', '?')} [{fs}]"))
@@ -280,6 +579,76 @@ def check_internet():
     ).returncode == 0
 
 
+class LanguagePickerDialog(QDialog):
+    """Shown first when booting Live ISO so the user picks the language before the installer opens."""
+    def __init__(self):
+        super().__init__()
+        self.selected_lang = "ru"
+        self.launch_installer = True
+        self.setWindowTitle("ChorOS (Linux Chorus)")
+        self.setFixedSize(560, 440)
+        logo_path = ASSETS_DIR / "choros-logo.svg"
+        if logo_path.exists():
+            self.setWindowIcon(QIcon(str(logo_path)))
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(28, 24, 28, 22)
+        lay.setSpacing(14)
+
+        hdr = QHBoxLayout()
+        if logo_path.exists():
+            ll = QLabel()
+            ll.setPixmap(QPixmap(str(logo_path)).scaled(48, 48, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+            hdr.addWidget(ll)
+        ht = QVBoxLayout()
+        self.lbl_title = QLabel("Выберите язык ChorOS", objectName="stepTitle")
+        self.lbl_sub = QLabel("На этом языке запустится установщик и настроится система", objectName="stepSub")
+        ht.addWidget(self.lbl_title)
+        ht.addWidget(self.lbl_sub)
+        hdr.addLayout(ht)
+        hdr.addStretch()
+        lay.addLayout(hdr)
+
+        grid = QGridLayout()
+        grid.setSpacing(8)
+        self.btns = {}
+        for i, (code, label, _, _, _) in enumerate(LANGUAGES):
+            b = QPushButton(label, objectName="card")
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(lambda _, c=code: self.pick(c))
+            grid.addWidget(b, i // 2, i % 2)
+            self.btns[code] = b
+        lay.addLayout(grid)
+        lay.addStretch()
+
+        row = QHBoxLayout()
+        self.btn_live = QPushButton("Сначала попробовать Live", objectName="secondaryBtn")
+        self.btn_live.clicked.connect(self.on_try_live)
+        self.btn_go = QPushButton("Продолжить →", objectName="primaryBtn")
+        self.btn_go.clicked.connect(self.accept)
+        row.addWidget(self.btn_live)
+        row.addStretch()
+        row.addWidget(self.btn_go)
+        lay.addLayout(row)
+
+        self.pick("ru")
+
+    def pick(self, code):
+        self.selected_lang = code
+        t = TRANSLATIONS[code]
+        self.lbl_title.setText(t["choose_lang_title"])
+        self.lbl_sub.setText(t["choose_lang_sub"])
+        self.btn_go.setText(t["continue"])
+        self.btn_live.setText(t["try_live"])
+        for c, b in self.btns.items():
+            b.setProperty("selected", c == code)
+            b.style().unpolish(b); b.style().polish(b)
+
+    def on_try_live(self):
+        self.launch_installer = False
+        self.reject()
+
+
 class InstallWorker(QThread):
     progress = pyqtSignal(int, str)
     log = pyqtSignal(str)
@@ -293,30 +662,26 @@ class InstallWorker(QThread):
         if chroot:
             cmd = ["arch-chroot", "/mnt"] + cmd
         self.log.emit("$ " + " ".join(cmd))
-        proc = subprocess.Popen(
-            cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1
-        )
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
         for line in proc.stdout:
             self.log.emit(line.rstrip())
         rc = proc.wait()
         if rc != 0:
-            raise RuntimeError(f"Команда завершилась с кодом {rc}: {' '.join(cmd)}")
+            raise RuntimeError(f"Command failed ({rc}): {' '.join(cmd)}")
 
     def run(self):
         try:
             cfg = self.cfg
             subprocess.run(["umount", "-R", "/mnt"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-            # 1. Partition & Format
-            self.progress.emit(10, "Подготовка и разметка диска...")
+            self.progress.emit(10, "Partitioning & formatting disk...")
             if cfg["part_mode"] == "erase":
                 disk = cfg["disk"]
                 if not disk:
-                    raise RuntimeError("Не выбран диск для установки.")
+                    raise RuntimeError("No target disk selected.")
                 sep = "p" if ("nvme" in disk or "mmcblk" in disk) else ""
                 efi_part = f"{disk}{sep}1"
                 root_part = f"{disk}{sep}2"
-
                 self.run_cmd(["wipefs", "-af", disk])
                 self.run_cmd(["parted", "-s", disk, "mklabel", "gpt"])
                 self.run_cmd(["parted", "-s", disk, "mkpart", "EFI", "fat32", "1MiB", "513MiB"])
@@ -324,18 +689,16 @@ class InstallWorker(QThread):
                 self.run_cmd(["parted", "-s", disk, "mkpart", "CHOROS", "btrfs", "513MiB", "100%"])
                 self.run_cmd(["partprobe", disk])
                 subprocess.run(["sleep", "2"])
-
                 self.run_cmd(["mkfs.fat", "-F32", "-n", "EFI", efi_part])
                 self.run_cmd(["mkfs.btrfs", "-f", "-L", "CHOROS", root_part])
             else:
                 efi_part = cfg["efi_part"]
                 root_part = cfg["root_part"]
                 if not efi_part or not root_part:
-                    raise RuntimeError("Для Dual-boot выберите существующий EFI-раздел и раздел под ChorOS.")
+                    raise RuntimeError("Select both existing EFI partition and ChorOS target partition.")
                 self.run_cmd(["mkfs.btrfs", "-f", "-L", "CHOROS", root_part])
 
-            # 2. Mount Btrfs subvolumes & EFI
-            self.progress.emit(20, "Создание сабволюмов Btrfs и монтирование...")
+            self.progress.emit(20, "Creating Btrfs subvolumes & mounting...")
             self.run_cmd(["mount", root_part, "/mnt"])
             for sv in ("@", "@home", "@cache", "@log"):
                 self.run_cmd(["btrfs", "subvolume", "create", f"/mnt/{sv}"])
@@ -343,19 +706,15 @@ class InstallWorker(QThread):
 
             opts = "noatime,compress=zstd:1"
             self.run_cmd(["mount", "-o", f"{opts},subvol=@", root_part, "/mnt"])
-            os.makedirs("/mnt/home", exist_ok=True)
-            os.makedirs("/mnt/var/cache", exist_ok=True)
-            os.makedirs("/mnt/var/log", exist_ok=True)
-            os.makedirs("/mnt/boot/efi", exist_ok=True)
+            for d in ("home", "var/cache", "var/log", "boot/efi"):
+                os.makedirs(f"/mnt/{d}", exist_ok=True)
             self.run_cmd(["mount", "-o", f"{opts},subvol=@home", root_part, "/mnt/home"])
             self.run_cmd(["mount", "-o", f"{opts},subvol=@cache", root_part, "/mnt/var/cache"])
             self.run_cmd(["mount", "-o", f"{opts},subvol=@log", root_part, "/mnt/var/log"])
             self.run_cmd(["mount", efi_part, "/mnt/boot/efi"])
 
-            # 3. Install packages via pacstrap
-            self.progress.emit(35, "Установка ядра, окружения, драйверов и пакетов ChorOS...")
-            pkgs = list(BASE_PACKAGES)
-            pkgs.append(cfg["browser"])
+            self.progress.emit(35, "Installing kernel, desktop, drivers & ChorOS packages...")
+            pkgs = list(BASE_PACKAGES) + [cfg["browser"]]
             for k, _, _, p in DES:
                 if k == cfg["de"]:
                     pkgs.extend(p)
@@ -365,64 +724,105 @@ class InstallWorker(QThread):
             for k, _, p, _ in OPTIONAL_APPS:
                 if cfg["apps"].get(k):
                     pkgs.extend(p)
-
-            # Deduplicate preserving order
             pkgs = list(dict.fromkeys(pkgs))
             self.run_cmd(["pacstrap", "-K", "/mnt"] + pkgs)
 
-            # 4. fstab, pacman.conf, locale, timezone, hostname
-            self.progress.emit(72, "Генерация fstab, локали и параметров системы...")
-            fstab = subprocess.check_output(["genfstab", "-U", "/mnt"], text=True)
-            Path("/mnt/etc/fstab").write_text(fstab)
+            self.progress.emit(72, "Configuring locale, keyboard layouts (Alt+Shift) & fstab...")
+            Path("/mnt/etc/fstab").write_text(subprocess.check_output(["genfstab", "-U", "/mnt"], text=True))
             shutil.copy2("/etc/pacman.conf", "/mnt/etc/pacman.conf")
-
             Path("/mnt/etc/hostname").write_text(cfg["hostname"] + "\n")
             Path("/mnt/etc/hosts").write_text(
                 f"127.0.0.1 localhost\n::1 localhost\n127.0.1.1 {cfg['hostname']}.localdomain {cfg['hostname']}\n"
             )
-            Path("/mnt/etc/locale.gen").write_text("en_US.UTF-8 UTF-8\nru_RU.UTF-8 UTF-8\n")
-            locale = "ru_RU.UTF-8" if cfg["lang"] == "ru" else "en_US.UTF-8"
-            Path("/mnt/etc/locale.conf").write_text(f"LANG={locale}\n")
+
+            # Locale
+            locale_str = dict((c, loc) for c, _, loc, _, _ in LANGUAGES).get(cfg["lang"], "en_US.UTF-8")
+            Path("/mnt/etc/locale.gen").write_text(f"en_US.UTF-8 UTF-8\n{locale_str} UTF-8\n")
+            Path("/mnt/etc/locale.conf").write_text(f"LANG={locale_str}\n")
             self.run_cmd(["locale-gen"], chroot=True)
             self.run_cmd(["ln", "-sf", "/usr/share/zoneinfo/Europe/Moscow", "/etc/localtime"], chroot=True)
             self.run_cmd(["hwclock", "--systohc"], chroot=True)
 
-            # 5. Create user & sudoers
-            self.progress.emit(82, f"Создание пользователя {cfg['username']}...")
-            user = cfg["username"]
-            pwd = cfg["password"]
+            # Keyboard layouts (always Alt+Shift toggle)
+            kb1, kb2 = cfg["kb1"], cfg["kb2"]
+            kb_list = kb1 if (not kb2 or kb2 == "none" or kb2 == kb1) else f"{kb1},{kb2}"
+            os.makedirs("/mnt/etc/X11/xorg.conf.d", exist_ok=True)
+            Path("/mnt/etc/X11/xorg.conf.d/00-keyboard.conf").write_text(
+                'Section "InputClass"\n'
+                '    Identifier "system-keyboard"\n'
+                '    MatchIsKeyboard "on"\n'
+                f'    Option "XkbLayout" "{kb_list}"\n'
+                '    Option "XkbOptions" "grp:alt_shift_toggle"\n'
+                'EndSection\n'
+            )
+            # KDE Plasma keyboard config
+            os.makedirs("/mnt/etc/skel/.config", exist_ok=True)
+            Path("/mnt/etc/skel/.config/kxkbrc").write_text(
+                f"[Layout]\nLayoutList={kb_list}\nOptions=grp:alt_shift_toggle\nResetOldOptions=true\nUse=true\n"
+            )
+            # Hyprland keyboard config
+            hypr_cfg = Path("/mnt/etc/skel/.config/hypr/hyprland.conf")
+            if hypr_cfg.exists():
+                txt = hypr_cfg.read_text()
+                txt = txt.replace("kb_layout = us,ru", f"kb_layout = {kb_list}")
+                hypr_cfg.write_text(txt)
+            # GNOME keyboard config
+            os.makedirs("/mnt/etc/dconf/db/local.d", exist_ok=True)
+            g_sources = ", ".join([f"('xkb', '{x}')" for x in kb_list.split(",")])
+            Path("/mnt/etc/dconf/db/local.d/02-choros-keyboard").write_text(
+                f"[org/gnome/desktop/input-sources]\nsources=[{g_sources}]\nxkb-options=['grp:alt_shift_toggle']\n"
+            )
+            # Xfce keyboard config
+            os.makedirs("/mnt/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml", exist_ok=True)
+            Path("/mnt/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/keyboard-layout.xml").write_text(
+                '<?xml version="1.0" encoding="UTF-8"?>\n'
+                '<channel name="keyboard-layout" version="1.0">\n'
+                '  <property name="Default" type="empty">\n'
+                '    <property name="XkbDisable" type="bool" value="false"/>\n'
+                f'    <property name="XkbLayout" type="string" value="{kb_list}"/>\n'
+                '    <property name="XkbOptions" type="empty">\n'
+                '      <property name="Group" type="string" value="grp:alt_shift_toggle"/>\n'
+                '    </property>\n'
+                '  </property>\n'
+                '</channel>\n'
+            )
+
+            self.progress.emit(82, f"Creating user {cfg['username']}...")
+            user, pwd = cfg["username"], cfg["password"]
             self.run_cmd(["useradd", "-m", "-G", "wheel,audio,video,optical,storage", "-s", "/usr/bin/bash", user], chroot=True)
             p = subprocess.Popen(["arch-chroot", "/mnt", "chpasswd"], stdin=subprocess.PIPE, text=True)
             p.communicate(f"{user}:{pwd}\nroot:{pwd}\n")
             Path("/mnt/etc/sudoers.d/10-wheel").write_text("%wheel ALL=(ALL:ALL) ALL\n")
             os.chmod("/mnt/etc/sudoers.d/10-wheel", 0o440)
 
-            # 6. ChorOS postinstall & Limine bootloader
-            self.progress.emit(90, "Настройка ChorOS, тем DE, браузера и красивого Limine...")
+            self.progress.emit(90, "Applying ChorOS defaults, themes & Limine bootloader...")
             self.run_cmd(["/usr/local/bin/choros-postinstall"], chroot=True)
             self.run_cmd(["mkinitcpio", "-P"], chroot=True)
             self.run_cmd(["/usr/local/bin/choros-setup-limine"], chroot=True)
 
-            self.progress.emit(100, "Установка ChorOS (Linux Chorus) успешно завершена!")
-            self.finished_ok.emit(True, "ChorOS успешно установлен! Можно перезагружать компьютер.")
+            self.progress.emit(100, TRANSLATIONS[cfg["lang"]]["done_b"])
+            self.finished_ok.emit(True, TRANSLATIONS[cfg["lang"]]["done_b"])
         except Exception as e:
             self.log.emit(f"\n[ERROR] {e}")
             self.finished_ok.emit(False, str(e))
 
 
 class ChorosInstaller(QMainWindow):
-    def __init__(self):
+    def __init__(self, initial_lang="ru"):
         super().__init__()
-        self.setWindowTitle("Установщик ChorOS (Linux Chorus)")
-        self.resize(1040, 670)
-        self.setMinimumSize(920, 600)
-
+        self.resize(1040, 680)
+        self.setMinimumSize(920, 610)
         logo_path = ASSETS_DIR / "choros-logo.svg"
         if logo_path.exists():
             self.setWindowIcon(QIcon(str(logo_path)))
 
+        lang_meta = dict((c, (kb1, kb2)) for c, _, _, kb1, kb2 in LANGUAGES)
+        def_kb1, def_kb2 = lang_meta.get(initial_lang, ("us", "ru"))
+
         self.cfg = {
-            "lang": "ru",
+            "lang": initial_lang,
+            "kb1": def_kb1,
+            "kb2": def_kb2,
             "part_mode": "erase",
             "disk": "",
             "efi_part": "",
@@ -436,15 +836,6 @@ class ChorosInstaller(QMainWindow):
             "password": "",
         }
         self.current_step = 0
-        self.step_names = [
-            "1. Добро пожаловать",
-            "2. Диск и разделы",
-            "3. Браузер",
-            "4. Пакеты",
-            "5. Пользователь",
-            "6. Сводка",
-            "7. Установка",
-        ]
 
         root = QWidget(objectName="root")
         self.setCentralWidget(root)
@@ -454,16 +845,16 @@ class ChorosInstaller(QMainWindow):
 
         # Sidebar
         sidebar = QFrame(objectName="sidebar")
-        sidebar.setFixedWidth(230)
+        sidebar.setFixedWidth(235)
         sb_lay = QVBoxLayout(sidebar)
         sb_lay.setContentsMargins(16, 20, 16, 16)
         sb_lay.setSpacing(6)
 
         brand_row = QHBoxLayout()
-        logo_lbl = QLabel()
         if logo_path.exists():
-            logo_lbl.setPixmap(QPixmap(str(logo_path)).scaled(42, 42, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
-        brand_row.addWidget(logo_lbl)
+            ll = QLabel()
+            ll.setPixmap(QPixmap(str(logo_path)).scaled(42, 42, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+            brand_row.addWidget(ll)
         btxt = QVBoxLayout()
         btxt.setSpacing(0)
         btxt.addWidget(QLabel("ChorOS", objectName="brandTitle"))
@@ -471,32 +862,36 @@ class ChorosInstaller(QMainWindow):
         brand_row.addLayout(btxt)
         brand_row.addStretch()
         sb_lay.addLayout(brand_row)
-        sb_lay.addSpacing(14)
+        sb_lay.addSpacing(12)
 
         self.nav_btns = []
-        for idx, name in enumerate(self.step_names):
-            btn = QPushButton(name, objectName="navBtn")
+        for idx in range(7):
+            btn = QPushButton("", objectName="navBtn")
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(lambda _, i=idx: self.try_jump(i))
             sb_lay.addWidget(btn)
             self.nav_btns.append(btn)
 
         sb_lay.addStretch()
-        sb_meta = QLabel("Ядро: Linux Chorus\nЗагрузчик: Limine\nAUR: yay из коробки", objectName="brandSub")
-        sb_lay.addWidget(sb_meta)
+        # Live language switcher right in the sidebar too
+        self.sb_lang = QComboBox()
+        for c, label, _, _, _ in LANGUAGES:
+            self.sb_lang.addItem(f"🌐 {label}", c)
+        self.sb_lang.currentIndexChanged.connect(self.on_sidebar_lang_changed)
+        sb_lay.addWidget(self.sb_lang)
+        sb_lay.addSpacing(6)
+        sb_lay.addWidget(QLabel("Kernel: Linux Chorus\nBoot: Limine · AUR: yay", objectName="brandSub"))
         outer.addWidget(sidebar)
 
-        # Right side: Stack + Footer
+        # Right column
         right = QWidget()
         r_lay = QVBoxLayout(right)
         r_lay.setContentsMargins(0, 0, 0, 0)
         r_lay.setSpacing(0)
 
-        self.stack = QStackedWidget()
-        self.stack.setObjectName("panel")
+        self.stack = QStackedWidget(objectName="panel")
         r_lay.addWidget(self.stack, 1)
 
-        # Build pages
         self.stack.addWidget(self.build_welcome_page())
         self.stack.addWidget(self.build_disk_page())
         self.stack.addWidget(self.build_browser_page())
@@ -505,70 +900,179 @@ class ChorosInstaller(QMainWindow):
         self.stack.addWidget(self.build_summary_page())
         self.stack.addWidget(self.build_install_page())
 
-        # Footer
         footer = QFrame(objectName="footer")
         f_lay = QHBoxLayout(footer)
         f_lay.setContentsMargins(20, 12, 20, 12)
-        self.footer_status = QLabel("● Онлайн-установка ChorOS", objectName="brandSub")
-        f_lay.addWidget(self.footer_status)
+        f_lay.addWidget(QLabel("● ChorOS Online Installer", objectName="brandSub"))
         f_lay.addStretch()
-
-        self.btn_back = QPushButton("← Назад", objectName="secondaryBtn")
+        self.btn_back = QPushButton("", objectName="secondaryBtn")
         self.btn_back.clicked.connect(self.go_prev)
-        self.btn_next = QPushButton("Далее →", objectName="primaryBtn")
+        self.btn_next = QPushButton("", objectName="primaryBtn")
         self.btn_next.clicked.connect(self.go_next)
         f_lay.addWidget(self.btn_back)
         f_lay.addWidget(self.btn_next)
         r_lay.addWidget(footer)
 
         outer.addWidget(right, 1)
+        self.apply_language(initial_lang, sync_combos=True)
+        self.update_nav()
+
+    def t(self, key):
+        return TRANSLATIONS.get(self.cfg["lang"], TRANSLATIONS["en"])[key]
+
+    def on_sidebar_lang_changed(self, idx):
+        code = self.sb_lang.itemData(idx)
+        if code and code != self.cfg["lang"]:
+            self.apply_language(code, sync_combos=True)
+
+    def on_welcome_lang_changed(self, idx):
+        code = self.lang_combo.itemData(idx)
+        if code and code != self.cfg["lang"]:
+            self.apply_language(code, sync_combos=True)
+
+    def apply_language(self, code, sync_combos=False):
+        self.cfg["lang"] = code
+        t = TRANSLATIONS.get(code, TRANSLATIONS["en"])
+        self.setWindowTitle(t["win_title"])
+
+        if sync_combos:
+            for combo in (self.sb_lang, self.lang_combo):
+                combo.blockSignals(True)
+                for i in range(combo.count()):
+                    if combo.itemData(i) == code:
+                        combo.setCurrentIndex(i)
+                        break
+                combo.blockSignals(False)
+
+        for i, txt in enumerate(t["steps"]):
+            self.nav_btns[i].setText(txt)
+
+        self.lbl_welcome_h.setText(t["welcome_h"])
+        self.lbl_welcome_s.setText(t["welcome_s"])
+        self.lbl_lang_sec.setText(t["lang_sec"])
+        self.lbl_kb_sec.setText(t["kb_sec"])
+        self.lbl_kb1.setText(t["kb_primary"])
+        self.lbl_kb2.setText(t["kb_secondary"])
+        self.kb2_combo.setItemText(self.kb2_combo.count() - 1, t["kb_none"])
+        self.lbl_diag_sec.setText(t["diag_sec"])
+        self.lbl_net.setText(t["net_ok"] if self._net_ok else t["net_err"])
+        self.lbl_efi.setText(t["efi_ok"] if self._efi_ok else t["efi_warn"])
+        self.lbl_limine.setText(t["limine_ok"])
+
+        self.lbl_disk_h.setText(t["disk_h"])
+        self.lbl_disk_s.setText(t["disk_s"])
+        self.btn_mode_erase.setText(t["erase_card"])
+        self.btn_mode_dual.setText(t["dual_card"])
+
+        self.lbl_browser_h.setText(t["browser_h"])
+        self.lbl_browser_s.setText(t["browser_s"])
+        self.lbl_pkg_h.setText(t["pkg_h"])
+        self.lbl_pkg_s.setText(t["pkg_s"])
+        self.lbl_de_sec.setText(t["de_sec"])
+        self.lbl_gpu_sec.setText(t["gpu_sec"])
+        self.lbl_apps_sec.setText(t["apps_sec"])
+
+        self.lbl_user_h.setText(t["user_h"])
+        self.lbl_user_s.setText(t["user_s"])
+        self.lbl_sum_h.setText(t["sum_h"])
+        self.lbl_sum_s.setText(t["sum_s"])
+        self.lbl_inst_h.setText(t["inst_h"])
+        self.lbl_inst_s.setText(t["inst_s"])
+
         self.update_nav()
 
     def try_jump(self, idx):
-        if self.current_step == 6:
-            return
-        if idx < 6:
+        if self.current_step < 6 and idx < 6:
             self.set_step(idx)
 
     def build_welcome_page(self):
         w = QWidget()
         lay = QVBoxLayout(w)
-        lay.setContentsMargins(28, 26, 28, 20)
-        lay.setSpacing(16)
+        lay.setContentsMargins(28, 24, 28, 20)
+        lay.setSpacing(14)
 
         hero = QFrame(objectName="accentBox")
         h_lay = QVBoxLayout(hero)
-        h_lay.setContentsMargins(20, 18, 20, 18)
-        h_lay.addWidget(QLabel("Добро пожаловать в ChorOS (Linux Chorus)", objectName="stepTitle"))
-        h_lay.addWidget(QLabel("Быстрый дистрибутив на базе Arch + CachyOS с красивым загрузчиком Limine и выбором окружения.", objectName="stepSub"))
+        h_lay.setContentsMargins(20, 16, 20, 16)
+        self.lbl_welcome_h = QLabel("", objectName="stepTitle")
+        self.lbl_welcome_s = QLabel("", objectName="stepSub")
+        self.lbl_welcome_s.setWordWrap(True)
+        h_lay.addWidget(self.lbl_welcome_h)
+        h_lay.addWidget(self.lbl_welcome_s)
         lay.addWidget(hero)
 
-        grid = QHBoxLayout()
-        grid.setSpacing(14)
+        # Row 1: Language + System Check
+        row = QHBoxLayout()
+        row.setSpacing(12)
 
         lang_box = QFrame(objectName="infoBox")
         lb = QVBoxLayout(lang_box)
-        lb.addWidget(QLabel("ЯЗЫК СИСТЕМЫ", objectName="sectionLabel"))
+        self.lbl_lang_sec = QLabel("", objectName="sectionLabel")
+        lb.addWidget(self.lbl_lang_sec)
         self.lang_combo = QComboBox()
-        self.lang_combo.addItems(["Русский (Россия)", "English (United States)"])
-        self.lang_combo.currentIndexChanged.connect(lambda i: self.cfg.update(lang="ru" if i == 0 else "en"))
+        for c, label, loc, _, _ in LANGUAGES:
+            self.lang_combo.addItem(f"{label} ({loc})", c)
+        self.lang_combo.currentIndexChanged.connect(self.on_welcome_lang_changed)
         lb.addWidget(self.lang_combo)
-        lb.addWidget(QLabel("Раскладка RU/EN (Alt+Shift) настроится автоматически.", objectName="stepSub"))
         lb.addStretch()
-        grid.addWidget(lang_box, 1)
+        row.addWidget(lang_box, 1)
 
         diag_box = QFrame(objectName="infoBox")
         db = QVBoxLayout(diag_box)
-        db.addWidget(QLabel("ПРОВЕРКА СИСТЕМЫ", objectName="sectionLabel"))
-        net_ok = check_internet()
-        efi_ok = Path("/sys/firmware/efi").exists()
-        db.addWidget(QLabel("✓ Интернет подключён" if net_ok else "⚠ Нет интернета — подключите сеть!", styleSheet=f"color: {'#34d399' if net_ok else '#fb7185'}; font-weight:600;"))
-        db.addWidget(QLabel("✓ Режим загрузки: UEFI x86_64" if efi_ok else "⚠ Загрузка в BIOS (рекомендуется UEFI)", styleSheet=f"color: {'#34d399' if efi_ok else '#fbbf24'};"))
-        db.addWidget(QLabel("✓ Загрузчик: Limine + автодетект Windows 11", styleSheet="color: #38bdf8;"))
+        self.lbl_diag_sec = QLabel("", objectName="sectionLabel")
+        db.addWidget(self.lbl_diag_sec)
+        self._net_ok = check_internet()
+        self._efi_ok = Path("/sys/firmware/efi").exists()
+        self.lbl_net = QLabel("", styleSheet=f"color: {'#34d399' if self._net_ok else '#fb7185'}; font-weight:600;")
+        self.lbl_efi = QLabel("", styleSheet=f"color: {'#34d399' if self._efi_ok else '#fbbf24'};")
+        self.lbl_limine = QLabel("", styleSheet="color: #38bdf8;")
+        db.addWidget(self.lbl_net)
+        db.addWidget(self.lbl_efi)
+        db.addWidget(self.lbl_limine)
         db.addStretch()
-        grid.addWidget(diag_box, 1)
+        row.addWidget(diag_box, 1)
+        lay.addLayout(row)
 
-        lay.addLayout(grid)
+        # Row 2: Keyboard Layout Selector (always Alt+Shift)
+        kb_box = QFrame(objectName="infoBox")
+        kb_lay = QVBoxLayout(kb_box)
+        self.lbl_kb_sec = QLabel("", objectName="sectionLabel")
+        kb_lay.addWidget(self.lbl_kb_sec)
+
+        kb_grid = QHBoxLayout()
+        kb_grid.setSpacing(14)
+
+        k1_col = QVBoxLayout()
+        self.lbl_kb1 = QLabel("", objectName="stepSub")
+        self.kb1_combo = QComboBox()
+        for code, name in KEYBOARDS:
+            self.kb1_combo.addItem(name, code)
+        self.kb1_combo.currentIndexChanged.connect(lambda: self.cfg.update(kb1=self.kb1_combo.currentData()))
+        k1_col.addWidget(self.lbl_kb1)
+        k1_col.addWidget(self.kb1_combo)
+        kb_grid.addLayout(k1_col, 1)
+
+        k2_col = QVBoxLayout()
+        self.lbl_kb2 = QLabel("", objectName="stepSub")
+        self.kb2_combo = QComboBox()
+        for code, name in KEYBOARDS:
+            self.kb2_combo.addItem(name, code)
+        self.kb2_combo.addItem("Single layout only", "none")
+        self.kb2_combo.currentIndexChanged.connect(lambda: self.cfg.update(kb2=self.kb2_combo.currentData()))
+        k2_col.addWidget(self.lbl_kb2)
+        k2_col.addWidget(self.kb2_combo)
+        kb_grid.addLayout(k2_col, 1)
+
+        kb_lay.addLayout(kb_grid)
+        lay.addWidget(kb_box)
+
+        # Set default kb combos
+        for combo, target in ((self.kb1_combo, self.cfg["kb1"]), (self.kb2_combo, self.cfg["kb2"])):
+            for i in range(combo.count()):
+                if combo.itemData(i) == target:
+                    combo.setCurrentIndex(i)
+                    break
+
         lay.addStretch()
         return w
 
@@ -578,12 +1082,14 @@ class ChorosInstaller(QMainWindow):
         lay.setContentsMargins(28, 24, 28, 20)
         lay.setSpacing(14)
 
-        lay.addWidget(QLabel("Диск и разметка", objectName="stepTitle"))
-        lay.addWidget(QLabel("Выберите чистую установку на диск или безопасный Dual-boot рядом с Windows 11.", objectName="stepSub"))
+        self.lbl_disk_h = QLabel("", objectName="stepTitle")
+        self.lbl_disk_s = QLabel("", objectName="stepSub")
+        lay.addWidget(self.lbl_disk_h)
+        lay.addWidget(self.lbl_disk_s)
 
         mode_row = QHBoxLayout()
-        self.btn_mode_erase = QPushButton("Стереть диск (Btrfs + Limine)\nПолная установка на выбранный SSD/HDD", objectName="card")
-        self.btn_mode_dual = QPushButton("Рядом с Windows 11 (Dual-boot)\nУказать существующий EFI и раздел под ChorOS", objectName="card")
+        self.btn_mode_erase = QPushButton("", objectName="card")
+        self.btn_mode_dual = QPushButton("", objectName="card")
         self.btn_mode_erase.clicked.connect(lambda: self.set_part_mode("erase"))
         self.btn_mode_dual.clicked.connect(lambda: self.set_part_mode("dual"))
         mode_row.addWidget(self.btn_mode_erase)
@@ -592,29 +1098,29 @@ class ChorosInstaller(QMainWindow):
 
         self.erase_frame = QFrame(objectName="infoBox")
         ef = QVBoxLayout(self.erase_frame)
-        ef.addWidget(QLabel("ВЫБЕРИТЕ ДИСК (ВСЕ ДАННЫЕ НА НЁМ БУДУТ СТЁРТЫ)", objectName="sectionLabel"))
+        ef.addWidget(QLabel("TARGET DISK (ALL DATA WILL BE ERASED)", objectName="sectionLabel"))
         self.disk_combo = QComboBox()
         ef.addWidget(self.disk_combo)
         lay.addWidget(self.erase_frame)
 
         self.dual_frame = QFrame(objectName="infoBox")
         df = QVBoxLayout(self.dual_frame)
-        df.addWidget(QLabel("DUAL-BOOT С WINDOWS 11 (EFI НЕ ФОРМАТИРУЕТСЯ)", objectName="sectionLabel"))
-        df.addWidget(QLabel("1. Существующий EFI-раздел (FAT32 ~100-512 МБ):", objectName="stepSub"))
+        df.addWidget(QLabel("DUAL-BOOT (EFI IS NOT FORMATTED)", objectName="sectionLabel"))
+        df.addWidget(QLabel("1. Existing EFI partition (FAT32):", objectName="stepSub"))
         self.efi_combo = QComboBox()
         df.addWidget(self.efi_combo)
-        df.addWidget(QLabel("2. Раздел для установки ChorOS (будет отформатирован в Btrfs):", objectName="stepSub"))
+        df.addWidget(QLabel("2. Target ChorOS partition (formatted as Btrfs):", objectName="stepSub"))
         self.root_combo = QComboBox()
         df.addWidget(self.root_combo)
-        gparted_row = QHBoxLayout()
-        btn_gp = QPushButton("Открыть GParted (освободить место)", objectName="secondaryBtn")
+        gp_row = QHBoxLayout()
+        btn_gp = QPushButton("GParted", objectName="secondaryBtn")
         btn_gp.clicked.connect(lambda: subprocess.Popen(["gparted"]))
-        btn_ref = QPushButton("Обновить список дисков", objectName="secondaryBtn")
+        btn_ref = QPushButton("↻ Refresh", objectName="secondaryBtn")
         btn_ref.clicked.connect(self.refresh_disks)
-        gparted_row.addWidget(btn_gp)
-        gparted_row.addWidget(btn_ref)
-        gparted_row.addStretch()
-        df.addLayout(gparted_row)
+        gp_row.addWidget(btn_gp)
+        gp_row.addWidget(btn_ref)
+        gp_row.addStretch()
+        df.addLayout(gp_row)
         lay.addWidget(self.dual_frame)
 
         lay.addStretch()
@@ -624,13 +1130,11 @@ class ChorosInstaller(QMainWindow):
 
     def refresh_disks(self):
         self.disk_combo.clear()
-        self.disks = detect_disks()
-        for dev, label in self.disks:
+        for dev, label in detect_disks():
             self.disk_combo.addItem(label, dev)
         self.efi_combo.clear()
         self.root_combo.clear()
-        self.parts = detect_partitions()
-        for dev, label in self.parts:
+        for dev, label in detect_partitions():
             self.efi_combo.addItem(label, dev)
             self.root_combo.addItem(label, dev)
 
@@ -649,12 +1153,13 @@ class ChorosInstaller(QMainWindow):
         lay.setContentsMargins(28, 24, 28, 20)
         lay.setSpacing(12)
 
-        lay.addWidget(QLabel("Выбор браузера по умолчанию", objectName="stepTitle"))
-        lay.addWidget(QLabel("Выбранный браузер автоматически настроится по умолчанию и на клавишу Win + W.", objectName="stepSub"))
+        self.lbl_browser_h = QLabel("", objectName="stepTitle")
+        self.lbl_browser_s = QLabel("", objectName="stepSub")
+        lay.addWidget(self.lbl_browser_h)
+        lay.addWidget(self.lbl_browser_s)
 
         body = QHBoxLayout()
         body.setSpacing(16)
-
         left = QVBoxLayout()
         left.setSpacing(8)
         self.browser_btns = {}
@@ -677,8 +1182,7 @@ class ChorosInstaller(QMainWindow):
         self.browser_desc = QLabel(objectName="stepSub")
         self.browser_desc.setWordWrap(True)
         desc_box = QFrame(objectName="infoBox")
-        dl = QVBoxLayout(desc_box)
-        dl.addWidget(self.browser_desc)
+        QVBoxLayout(desc_box).addWidget(self.browser_desc)
         right.addWidget(desc_box)
         right.addStretch()
         body.addLayout(right, 7)
@@ -696,8 +1200,7 @@ class ChorosInstaller(QMainWindow):
             if p == pkg:
                 img_path = ASSETS_DIR / img_rel
                 if img_path.exists():
-                    pix = QPixmap(str(img_path))
-                    self.browser_preview.setPixmap(pix.scaled(420, 240, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+                    self.browser_preview.setPixmap(QPixmap(str(img_path)).scaled(420, 240, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
                 self.browser_desc.setText(f"{name}: {desc}")
 
     def build_packages_page(self):
@@ -708,11 +1211,13 @@ class ChorosInstaller(QMainWindow):
         lay.setContentsMargins(28, 22, 28, 20)
         lay.setSpacing(12)
 
-        lay.addWidget(QLabel("Пакеты и компоненты", objectName="stepTitle"))
-        lay.addWidget(QLabel("Выберите окружение рабочего стола, драйвера видеокарты и нужные приложения.", objectName="stepSub"))
+        self.lbl_pkg_h = QLabel("", objectName="stepTitle")
+        self.lbl_pkg_s = QLabel("", objectName="stepSub")
+        lay.addWidget(self.lbl_pkg_h)
+        lay.addWidget(self.lbl_pkg_s)
 
-        # DE
-        lay.addWidget(QLabel("ОКРУЖЕНИЕ РАБОЧЕГО СТОЛА", objectName="sectionLabel"))
+        self.lbl_de_sec = QLabel("", objectName="sectionLabel")
+        lay.addWidget(self.lbl_de_sec)
         de_grid = QGridLayout()
         de_grid.setSpacing(8)
         self.de_btns = {}
@@ -724,8 +1229,8 @@ class ChorosInstaller(QMainWindow):
             self.de_btns[k] = btn
         lay.addLayout(de_grid)
 
-        # GPU
-        lay.addWidget(QLabel("ДРАЙВЕРА ВИДЕОКАРТЫ", objectName="sectionLabel"))
+        self.lbl_gpu_sec = QLabel("", objectName="sectionLabel")
+        lay.addWidget(self.lbl_gpu_sec)
         gpu_row = QHBoxLayout()
         gpu_row.setSpacing(8)
         self.gpu_btns = {}
@@ -737,8 +1242,8 @@ class ChorosInstaller(QMainWindow):
             self.gpu_btns[k] = btn
         lay.addLayout(gpu_row)
 
-        # Optional apps
-        lay.addWidget(QLabel("ДОПОЛНИТЕЛЬНЫЕ ПРИЛОЖЕНИЯ", objectName="sectionLabel"))
+        self.lbl_apps_sec = QLabel("", objectName="sectionLabel")
+        lay.addWidget(self.lbl_apps_sec)
         app_row = QHBoxLayout()
         app_row.setSpacing(8)
         self.app_btns = {}
@@ -753,7 +1258,7 @@ class ChorosInstaller(QMainWindow):
         mand = QFrame(objectName="accentBox")
         ml = QVBoxLayout(mand)
         ml.setContentsMargins(14, 10, 14, 10)
-        m_lbl = QLabel("✓ Обязательно из коробки: полупрозрачный Alacritty, Mousepad, KCalc, KolourPaint, Dolphin, GParted, Gwenview, VLC, Ark, Okular, yay и шрифты.")
+        m_lbl = QLabel("✓ Included: Alacritty (0.75 opacity), Mousepad, KCalc, KolourPaint, Dolphin, GParted, Gwenview, VLC, Ark, Okular, yay, Inter & Noto fonts.")
         m_lbl.setWordWrap(True)
         m_lbl.setStyleSheet("color: #bae6fd; font-size: 12px;")
         ml.addWidget(m_lbl)
@@ -796,30 +1301,28 @@ class ChorosInstaller(QMainWindow):
         lay.setContentsMargins(28, 24, 28, 20)
         lay.setSpacing(12)
 
-        lay.addWidget(QLabel("Учётная запись", objectName="stepTitle"))
-        lay.addWidget(QLabel("Создайте пользователя с правами администратора (wheel).", objectName="stepSub"))
+        self.lbl_user_h = QLabel("", objectName="stepTitle")
+        self.lbl_user_s = QLabel("", objectName="stepSub")
+        lay.addWidget(self.lbl_user_h)
+        lay.addWidget(self.lbl_user_s)
 
         form = QFrame(objectName="infoBox")
         fl = QVBoxLayout(form)
         fl.setSpacing(10)
-        fl.addWidget(QLabel("Имя пользователя (латиница, без пробелов):", objectName="stepSub"))
+        fl.addWidget(QLabel("Username (latin, no spaces):", objectName="stepSub"))
         self.in_user = QLineEdit("user")
         fl.addWidget(self.in_user)
-
-        fl.addWidget(QLabel("Имя компьютера:", objectName="stepSub"))
+        fl.addWidget(QLabel("Hostname:", objectName="stepSub"))
         self.in_host = QLineEdit("choros-pc")
         fl.addWidget(self.in_host)
-
-        fl.addWidget(QLabel("Пароль:", objectName="stepSub"))
+        fl.addWidget(QLabel("Password:", objectName="stepSub"))
         self.in_pass = QLineEdit()
         self.in_pass.setEchoMode(QLineEdit.EchoMode.Password)
         fl.addWidget(self.in_pass)
-
-        fl.addWidget(QLabel("Повторите пароль:", objectName="stepSub"))
+        fl.addWidget(QLabel("Confirm password:", objectName="stepSub"))
         self.in_pass2 = QLineEdit()
         self.in_pass2.setEchoMode(QLineEdit.EchoMode.Password)
         fl.addWidget(self.in_pass2)
-
         lay.addWidget(form)
         lay.addStretch()
         return w
@@ -830,8 +1333,10 @@ class ChorosInstaller(QMainWindow):
         lay.setContentsMargins(28, 24, 28, 20)
         lay.setSpacing(14)
 
-        lay.addWidget(QLabel("Сводка перед установкой", objectName="stepTitle"))
-        lay.addWidget(QLabel("Проверьте параметры — после нажатия «Установить ChorOS» начнётся разметка диска.", objectName="stepSub"))
+        self.lbl_sum_h = QLabel("", objectName="stepTitle")
+        self.lbl_sum_s = QLabel("", objectName="stepSub")
+        lay.addWidget(self.lbl_sum_h)
+        lay.addWidget(self.lbl_sum_s)
 
         self.summary_label = QLabel()
         self.summary_label.setWordWrap(True)
@@ -853,17 +1358,17 @@ class ChorosInstaller(QMainWindow):
         banner = QFrame(objectName="accentBox")
         bl = QVBoxLayout(banner)
         bl.setContentsMargins(20, 16, 20, 16)
-        bl.addWidget(QLabel("Установка ChorOS (Linux Chorus)", objectName="stepTitle"))
-        bl.addWidget(QLabel("Быстрый. Стильный. Твой. Настраиваем систему, ядро, окружение и красивый Limine...", objectName="stepSub"))
+        self.lbl_inst_h = QLabel("", objectName="stepTitle")
+        self.lbl_inst_s = QLabel("", objectName="stepSub")
+        bl.addWidget(self.lbl_inst_h)
+        bl.addWidget(self.lbl_inst_s)
         lay.addWidget(banner)
 
-        self.inst_stage = QLabel("Подготовка...", styleSheet="color:#00f5d4; font-weight:600;")
+        self.inst_stage = QLabel("...", styleSheet="color:#00f5d4; font-weight:600;")
         lay.addWidget(self.inst_stage)
-
         self.inst_bar = QProgressBar()
         self.inst_bar.setRange(0, 100)
         lay.addWidget(self.inst_bar)
-
         self.inst_log = QTextEdit(objectName="logView")
         self.inst_log.setReadOnly(True)
         lay.addWidget(self.inst_log, 1)
@@ -880,17 +1385,20 @@ class ChorosInstaller(QMainWindow):
         de_name = dict((k, n) for k, n, _, _ in DES)[self.cfg["de"]]
         gpu_name = dict((k, n) for k, n, _, _ in GPUS)[self.cfg["gpu"]]
         br_name = dict((k, n) for k, n, _, _, _ in BROWSERS)[self.cfg["browser"]]
+        lang_name = dict((c, n) for c, n, _, _, _ in LANGUAGES)[self.cfg["lang"]]
+        kb_str = self.cfg["kb1"] if (self.cfg["kb2"] in ("none", "", self.cfg["kb1"])) else f"{self.cfg['kb1']} + {self.cfg['kb2']} (Alt+Shift)"
         apps = [n for k, n, _, _ in OPTIONAL_APPS if self.cfg["apps"][k]]
-        disk_txt = f"Стереть диск {self.cfg['disk']} (Btrfs + Limine)" if self.cfg["part_mode"] == "erase" else f"Dual-boot: EFI={self.cfg['efi_part']} (без формата), ChorOS={self.cfg['root_part']} (Btrfs)"
+        disk_txt = f"Erase {self.cfg['disk']} (Btrfs)" if self.cfg["part_mode"] == "erase" else f"Dual-boot: EFI={self.cfg['efi_part']}, Root={self.cfg['root_part']} (Btrfs)"
 
         self.summary_label.setText(
-            f"<b>Диск:</b> {disk_txt}<br>"
-            f"<b>Окружение:</b> <span style='color:#00f5d4'>{de_name}</span><br>"
-            f"<b>Драйвер видеокарты:</b> <span style='color:#34d399'>{gpu_name}</span><br>"
-            f"<b>Браузер по умолчанию:</b> <span style='color:#c084fc'>{br_name}</span><br>"
-            f"<b>Доп. приложения:</b> {', '.join(apps) if apps else 'Только базовый набор'}<br>"
-            f"<b>Пользователь:</b> {self.cfg['username']}@{self.cfg['hostname']}<br>"
-            f"<b>Загрузчик:</b> Limine (тема ChorOS + автодетект Windows 11)"
+            f"<b>Language:</b> {lang_name} · <b>Keyboard:</b> {kb_str}<br>"
+            f"<b>Disk:</b> {disk_txt}<br>"
+            f"<b>Desktop:</b> <span style='color:#00f5d4'>{de_name}</span><br>"
+            f"<b>GPU Driver:</b> <span style='color:#34d399'>{gpu_name}</span><br>"
+            f"<b>Default Browser:</b> <span style='color:#c084fc'>{br_name}</span><br>"
+            f"<b>Optional Apps:</b> {', '.join(apps) if apps else 'Base set only'}<br>"
+            f"<b>User:</b> {self.cfg['username']}@{self.cfg['hostname']}<br>"
+            f"<b>Bootloader:</b> Limine (ChorOS theme + Windows 11 auto-detect)"
         )
 
     def set_step(self, idx):
@@ -906,14 +1414,16 @@ class ChorosInstaller(QMainWindow):
             btn.setProperty("done", i < self.current_step)
             btn.style().unpolish(btn); btn.style().polish(btn)
 
+        self.btn_back.setText(self.t("back"))
         self.btn_back.setEnabled(0 < self.current_step < 6)
         if self.current_step == 5:
-            self.btn_next.setText("Установить ChorOS →")
+            self.btn_next.setText(self.t("install_now"))
+            self.btn_next.setEnabled(True)
         elif self.current_step == 6:
-            self.btn_next.setText("Установка...")
+            self.btn_next.setText(self.t("installing"))
             self.btn_next.setEnabled(False)
         else:
-            self.btn_next.setText("Далее →")
+            self.btn_next.setText(self.t("next"))
             self.btn_next.setEnabled(True)
 
     def go_prev(self):
@@ -925,17 +1435,14 @@ class ChorosInstaller(QMainWindow):
             u = self.in_user.text().strip()
             p1, p2 = self.in_pass.text(), self.in_pass2.text()
             if not u or " " in u:
-                QMessageBox.warning(self, "ChorOS", "Введите корректное имя пользователя (латиницей, без пробелов).")
+                QMessageBox.warning(self, "ChorOS", "Invalid username (latin letters, no spaces).")
                 return
             if not p1 or p1 != p2:
-                QMessageBox.warning(self, "ChorOS", "Пароли не совпадают или пустые.")
+                QMessageBox.warning(self, "ChorOS", "Passwords do not match or are empty.")
                 return
         if self.current_step == 5:
             self.update_summary()
-            ans = QMessageBox.question(
-                self, "Подтверждение установки",
-                "Начать установку ChorOS (Linux Chorus)? Выбранный диск/раздел будет отформатирован."
-            )
+            ans = QMessageBox.question(self, self.t("confirm_t"), self.t("confirm_b"))
             if ans != QMessageBox.StandardButton.Yes:
                 return
             self.set_step(6)
@@ -953,19 +1460,28 @@ class ChorosInstaller(QMainWindow):
 
     def on_install_done(self, ok, msg):
         if ok:
-            self.btn_next.setText("Перезагрузить")
+            self.btn_next.setText(self.t("reboot"))
             self.btn_next.setEnabled(True)
             self.btn_next.clicked.disconnect()
             self.btn_next.clicked.connect(lambda: subprocess.Popen(["systemctl", "reboot"]))
-            QMessageBox.information(self, "ChorOS установлен!", msg)
+            QMessageBox.information(self, self.t("done_t"), msg)
         else:
             self.btn_back.setEnabled(True)
-            QMessageBox.critical(self, "Ошибка установки", msg)
+            QMessageBox.critical(self, "Error", msg)
 
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
     app.setStyleSheet(QSS)
-    win = ChorosInstaller()
+
+    chosen_lang = "ru"
+    if "--choose-lang" in sys.argv:
+        dlg = LanguagePickerDialog()
+        res = dlg.exec()
+        if not dlg.launch_installer or res != QDialog.DialogCode.Accepted:
+            sys.exit(0)
+        chosen_lang = dlg.selected_lang
+
+    win = ChorosInstaller(initial_lang=chosen_lang)
     win.show()
     sys.exit(app.exec())
