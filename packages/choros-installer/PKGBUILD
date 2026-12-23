@@ -1,0 +1,20 @@
+pkgname=choros-installer
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Native ChorOS (Linux Chorus) PyQt6 graphical OS installer"
+arch=('any')
+license=('MIT')
+depends=('python' 'python-pyqt6' 'arch-install-scripts' 'parted' 'btrfs-progs' 'dosfstools' 'curl' 'inter-font')
+
+package() {
+  local assets_dir="${startdir}/../../assets"
+
+  install -Dm755 "${startdir}/choros-installer.py" "${pkgdir}/usr/local/bin/choros-installer"
+
+  install -dm755 "${pkgdir}/usr/share/choros/installer/browsers"
+  install -Dm644 "${assets_dir}/choros-logo.svg" "${pkgdir}/usr/share/choros/installer/choros-logo.svg"
+  install -Dm644 "${assets_dir}/browsers/astra-browser.png" "${pkgdir}/usr/share/choros/installer/browsers/astra-browser.png"
+  install -Dm644 "${assets_dir}/browsers/astra-lite.png" "${pkgdir}/usr/share/choros/installer/browsers/astra-lite.png"
+  install -Dm644 "${assets_dir}/browsers/floria.png" "${pkgdir}/usr/share/choros/installer/browsers/floria.png"
+  install -Dm644 "${assets_dir}/browsers/firefox.svg" "${pkgdir}/usr/share/choros/installer/browsers/firefox.svg"
+}

@@ -20,6 +20,7 @@ CORE_PKGS=(
   choros-limine-theme
   choros-hyprland
   choros-settings
+  choros-installer
 )
 
 for pkg in "${CORE_PKGS[@]}"; do

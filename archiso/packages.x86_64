@@ -52,8 +52,11 @@ mesa
 vulkan-radeon
 vulkan-intel
 
-# === Installer (Calamares) ===
-calamares
+# === Native ChorOS Installer (PyQt6) ===
+choros-installer
+python
+python-pyqt6
+inter-font
 
 # === Audio, Network & Filesystems ===
 networkmanager
