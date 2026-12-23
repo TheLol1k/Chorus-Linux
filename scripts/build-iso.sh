@@ -25,9 +25,8 @@ cp -f "${ROOT_DIR}/assets/choros-logo.svg" "${BRAND_DIR}/choros-logo.svg"
 cp -f "${ROOT_DIR}/assets/choros-logo.jpg" "${BRAND_DIR}/choros-logo.jpg"
 cp -f "${ROOT_DIR}/assets/browsers/"* "${BRAND_DIR}/browsers/"
 
-# Embed local choros repo inside Live ISO so offline/local packages install smoothly
-mkdir -p "${ARCHISO_DIR}/airootfs/opt/choros-repo"
-cp -f "${ROOT_DIR}/repo/"* "${ARCHISO_DIR}/airootfs/opt/choros-repo/"
+# Clean any old embedded repo to keep final ISO under GitHub's 2 GiB single-file release limit
+rm -rf "${ARCHISO_DIR}/airootfs/opt/choros-repo"
 
 # Ensure repo exists
 if [ ! -f "${ROOT_DIR}/repo/choros.db.tar.gz" ]; then
