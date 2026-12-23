@@ -33,6 +33,9 @@ fi
 KVM_FLAG=""
 if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
   KVM_FLAG="-enable-kvm -cpu host"
+else
+  echo "WARNING: /dev/kvm not available — running in slow software emulation!"
+  echo "Tip: Enable SVM/VT-x in BIOS or run: sudo modprobe kvm_amd (or kvm_intel) && sudo chmod 666 /dev/kvm"
 fi
 
 echo "==> Booting ${ISO_FILE} in QEMU (UEFI q35)..."
@@ -46,6 +49,7 @@ qemu-system-x86_64 \
   -cdrom "${ISO_FILE}" \
   -drive file="${DISK_IMG}",format=qcow2,if=virtio \
   -vga virtio \
+  -device virtio-tablet-pci \
   -display gtk \
   -net nic,model=virtio \
   -net user

@@ -20,5 +20,6 @@ file_permissions=(
   ["/etc/gshadow"]="0:0:400"
   ["/etc/sudoers.d/liveuser"]="0:0:440"
   ["/root"]="0:0:750"
+  ["/home/liveuser"]="1000:1000:755"
   ["/usr/local/bin/choros-launch-installer"]="0:0:755"
 )

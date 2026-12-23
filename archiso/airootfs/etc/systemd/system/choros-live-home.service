@@ -1,0 +1,11 @@
+[Unit]
+Description=Prepare liveuser home directory and Calamares configs
+Before=display-manager.service sddm.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'mkdir -p /home/liveuser && cp -rn /etc/skel/. /home/liveuser/ 2>/dev/null || true; chown -R 1000:1000 /home/liveuser; [ -d /etc/choros-calamares ] && cp -rf /etc/choros-calamares/. /etc/calamares/ 2>/dev/null || true'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -29,6 +29,9 @@ choros-settings
 
 # === Live Session: KDE Plasma ===
 plasma-desktop
+plasma-workspace
+qt6-wayland
+xdg-desktop-portal-kde
 plasma-nm
 plasma-pa
 kscreen
