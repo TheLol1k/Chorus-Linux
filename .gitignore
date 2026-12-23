@@ -1,6 +1,8 @@
 # Build outputs & ISO work directories
 out/
 work/
+__pycache__/
+*.pyc
 
 # Compiled packages & AppImages (exceed GitHub 100 MB limit; built via scripts/build-repo.sh)
 repo/*.pkg.tar.zst
