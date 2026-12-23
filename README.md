@@ -8,7 +8,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/TheLol1k/Linux-Chorus/releases/latest"><img src="https://img.shields.io/badge/Скачать-v1.0.0_ISO-00c9b7?style=for-the-badge&logo=github&logoColor=ffffff" alt="Скачать v1.0.0 ISO" /></a>
+    <a href="https://github.com/TheLol1k/Linux-Chorus/releases/latest"><img src="https://img.shields.io/badge/Скачать-v1.1.0_ISO-00c9b7?style=for-the-badge&logo=github&logoColor=ffffff" alt="Скачать v1.1.0 ISO" /></a>
     <img src="https://img.shields.io/badge/Arch_Linux-Base-0d111c?style=for-the-badge&logo=archlinux&logoColor=00f5d4" alt="Arch Linux" />
     <img src="https://img.shields.io/badge/Kernel-Linux_Chorus-0d111c?style=for-the-badge&logo=linux&logoColor=2ea8ff" alt="Linux Chorus Kernel" />
     <img src="https://img.shields.io/badge/Bootloader-Limine-0d111c?style=for-the-badge&logoColor=8a5cff" alt="Limine" />
@@ -37,6 +37,18 @@
 * **Собственный Live ISO (от 2 ГБ ОЗУ):** сверхлёгкая Live-сессия на **Xfce4** (~320 МБ ОЗУ, без лагов даже на слабых ПК), нативный тёмный установщик **ChorOS (PyQt6)** со шрифтом `Inter`, 8 языками, выбором раскладок (`Alt+Shift`), превью браузеров и безопасным **dual-boot с Windows 11**.
 * **Драйверы под любое железо:** выбор видеодрайвера в установщике (**NVIDIA** `nvidia-open-dkms` с автонастройкой `nvidia_drm.modeset=1` для Wayland, **AMD** `vulkan-radeon`, **Intel / VM**) + микрокод, Wi-Fi, Bluetooth, PipeWire, NTFS/exFAT/Btrfs.
 * **Обновления «по воздуху» без переустановки:** при каждом запуске система проверяет новый релиз в `TheLol1k/Linux-Chorus`, показывает список изменений и предлагает кнопку **«Обновить сейчас»** (`choros-update` через онлайн-репозиторий GitHub Releases) — без принуждения и без сброса данных.
+
+---
+
+## Минимальные системные требования
+
+| Компонент | Минимум | Рекомендуется |
+| :--- | :--- | :--- |
+| **Процессор** | 64-битный `x86_64` (2 ядра) | `x86-64-v3` (4+ ядра, автооптимизация CachyOS) |
+| **Оперативная память (ОЗУ)** | **2 ГБ** | 4–8 ГБ и выше |
+| **Место на диске** | 20 ГБ | 40+ ГБ (SSD / NVMe) |
+| **Загрузка** | UEFI (рекомендуется) или BIOS | UEFI (для Dual-boot с Windows 11) |
+| **Интернет** | Требуется во время установки (онлайн-установщик) | Стабильное подключение |
 
 ---
 

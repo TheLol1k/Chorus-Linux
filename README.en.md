@@ -8,7 +8,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/TheLol1k/Linux-Chorus/releases/latest"><img src="https://img.shields.io/badge/Download-v1.0.0_ISO-00c9b7?style=for-the-badge&logo=github&logoColor=ffffff" alt="Download v1.0.0 ISO" /></a>
+    <a href="https://github.com/TheLol1k/Linux-Chorus/releases/latest"><img src="https://img.shields.io/badge/Download-v1.1.0_ISO-00c9b7?style=for-the-badge&logo=github&logoColor=ffffff" alt="Download v1.1.0 ISO" /></a>
     <img src="https://img.shields.io/badge/Arch_Linux-Base-0d111c?style=for-the-badge&logo=archlinux&logoColor=00f5d4" alt="Arch Linux" />
     <img src="https://img.shields.io/badge/Kernel-Linux_Chorus-0d111c?style=for-the-badge&logo=linux&logoColor=2ea8ff" alt="Linux Chorus Kernel" />
     <img src="https://img.shields.io/badge/Bootloader-Limine-0d111c?style=for-the-badge&logoColor=8a5cff" alt="Limine" />
@@ -38,6 +38,18 @@
 * **Hardware Drivers Out of the Box:** Selectable GPU drivers in the installer (**NVIDIA** `nvidia-open-dkms` with automatic `nvidia_drm.modeset=1` for Wayland, **AMD** `vulkan-radeon`, **Intel / VM**) plus microcode, Wi-Fi, Bluetooth, PipeWire, and NTFS/exFAT/Btrfs.
 * **Non-Intrusive OTA Updates:** Checks GitHub Releases on startup, shows what changed, and offers an optional **Update Now** button (`choros-update`) without ever forcing updates or wiping user data.
 * **Unified Global Keybindings (all 4 DEs):** `Win + W` (default browser), `Win + E` (Dolphin), ``Win + ` `` (semi-transparent Alacritty), `Win + Q` / `Alt + F4` (close window), plus 10 persistent workspaces (`Win + 1..9, 0`) on Hyprland + Noctalia.
+
+---
+
+## System Requirements
+
+| Component | Minimum | Recommended |
+| :--- | :--- | :--- |
+| **CPU** | 64-bit `x86_64` (2 cores) | `x86-64-v3` (4+ cores, auto CachyOS optimization) |
+| **RAM** | **2 GB** | 4–8 GB or more |
+| **Storage** | 20 GB | 40+ GB (SSD / NVMe) |
+| **Firmware** | UEFI (recommended) or BIOS | UEFI (for Windows 11 Dual-boot) |
+| **Internet** | Required during installation (online installer) | Stable broadband |
 
 ---
 
