@@ -1,2 +1,2 @@
 #!/usr/bin/env bash
-exec pkexec /usr/bin/calamares "$@"
+exec pkexec sh -c 'cp -rf /etc/choros-calamares/. /etc/calamares/ && exec /usr/bin/calamares "$@"' _ "$@"

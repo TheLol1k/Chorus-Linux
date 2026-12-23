@@ -19,7 +19,7 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 # Sync branding assets & browser screenshots into Calamares branding folder inside airootfs
-BRAND_DIR="${ARCHISO_DIR}/airootfs/etc/calamares/branding/choros"
+BRAND_DIR="${ARCHISO_DIR}/airootfs/etc/choros-calamares/branding/choros"
 mkdir -p "${BRAND_DIR}/browsers"
 cp -f "${ROOT_DIR}/assets/choros-logo.svg" "${BRAND_DIR}/choros-logo.svg"
 cp -f "${ROOT_DIR}/assets/choros-logo.jpg" "${BRAND_DIR}/choros-logo.jpg"
