@@ -83,34 +83,6 @@ Linux-Chorus/
 
 ---
 
-## Сборка Live ISO
-
-> Сборка выполняется на Arch Linux (или Arch-based системе).
-
-### 1. Установить инструменты сборки
-```bash
-sudo pacman -S --needed archiso qemu-desktop edk2-ovmf
-```
-
-### 2. Собрать локальный репозиторий ChorOS
-```bash
-./scripts/build-repo.sh --with-browsers
-```
-*(Для быстрой пересборки только тем и конфигов без скачивания браузеров — `./scripts/build-repo.sh`.)*
-
-### 3. Собрать Live ISO
-```bash
-sudo ./scripts/build-iso.sh
-```
-Готовый образ появится в `out/choros-*.iso`.
-
-### 4. Протестировать в QEMU/KVM (UEFI)
-```bash
-./scripts/test-vm.sh
-```
-
----
-
 ## Авторы
 
 * **[TheLol1k](https://github.com/TheLol1k)** — создатель ChorOS (Linux Chorus) и Astra Browser
