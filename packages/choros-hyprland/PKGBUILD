@@ -96,7 +96,9 @@ $terminal = alacritty
 $fileManager = dolphin
 
 bind = $mainMod, Return, exec, $terminal
+bind = $mainMod, grave, exec, $terminal
 bind = $mainMod, Q, killactive,
+bind = ALT, F4, killactive,
 bind = $mainMod, M, exit,
 bind = $mainMod, E, exec, $fileManager
 bind = $mainMod, W, exec, /usr/local/bin/choros-open-browser

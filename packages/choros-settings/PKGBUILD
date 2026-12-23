@@ -291,7 +291,7 @@ picture-options='zoom'
 exec='alacritty'
 
 [org/gnome/settings-daemon/plugins/media-keys]
-custom-keybindings=['/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-browser/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-dolphin/']
+custom-keybindings=['/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-browser/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-dolphin/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-terminal/']
 
 [org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-browser]
 binding='<Super>w'
@@ -302,11 +302,19 @@ name='ChorOS Browser'
 binding='<Super>e'
 command='dolphin'
 name='Dolphin File Manager'
+
+[org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-terminal]
+binding='<Super>grave'
+command='alacritty'
+name='Alacritty Terminal'
+
+[org/gnome/desktop/wm/keybindings]
+close=['<Alt>F4', '<Super>q']
 DCONF
   command -v dconf &>/dev/null && dconf update || true
 fi
 
-# 5. Configure default dark theme, Alacritty & Win+W / Win+E shortcuts for KDE Plasma
+# 5. Configure default dark theme, Alacritty & shortcuts for KDE Plasma
 mkdir -p /etc/skel/.config
 cat > /etc/skel/.config/kdeglobals <<'KDE'
 [General]
@@ -318,6 +326,12 @@ LookAndFeelPackage=org.kde.breezedark.desktop
 KDE
 
 cat > /etc/skel/.config/kglobalshortcutsrc <<'KSHORT'
+[kwin]
+Window Close=Alt+F4\tMeta+Q,Alt+F4,Close Window
+
+[services][Alacritty.desktop]
+_launch=Meta+`
+
 [services][choros-open-browser.desktop]
 _launch=Meta+W
 
@@ -325,7 +339,7 @@ _launch=Meta+W
 _launch=Meta+E
 KSHORT
 
-# 6. Configure default dark wallpaper, Alacritty & Win+W / Win+E shortcuts for Xfce
+# 6. Configure default dark wallpaper, Alacritty & shortcuts for Xfce
 mkdir -p /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml
 cat > /etc/skel/.config/xfce4/helpers.rc <<'XFCEH'
 TerminalEmulator=alacritty
@@ -338,6 +352,13 @@ cat > /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcut
     <property name="custom" type="empty">
       <property name="&lt;Super&gt;w" type="string" value="/usr/local/bin/choros-open-browser"/>
       <property name="&lt;Super&gt;e" type="string" value="dolphin"/>
+      <property name="&lt;Super&gt;grave" type="string" value="alacritty"/>
+    </property>
+  </property>
+  <property name="xfwm4" type="empty">
+    <property name="custom" type="empty">
+      <property name="&lt;Alt&gt;F4" type="string" value="close_window_key"/>
+      <property name="&lt;Super&gt;q" type="string" value="close_window_key"/>
     </property>
   </property>
 </channel>
