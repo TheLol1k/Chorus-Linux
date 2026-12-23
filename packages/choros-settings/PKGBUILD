@@ -7,7 +7,34 @@ license=('MIT')
 depends=('bash')
 
 package() {
-  install -dm755 "${pkgdir}/usr/local/bin" "${pkgdir}/etc/choros" "${pkgdir}/etc/skel/.config/alacritty"
+  install -dm755 "${pkgdir}/usr/local/bin" "${pkgdir}/etc/choros" "${pkgdir}/etc/skel/.config/alacritty" "${pkgdir}/usr/share/applications"
+
+  # Universal browser launcher (opens whichever browser was selected in installer)
+  cat > "${pkgdir}/usr/local/bin/choros-open-browser" <<'OBR'
+#!/usr/bin/env bash
+if [ -n "${BROWSER:-}" ] && command -v "${BROWSER}" >/dev/null 2>&1; then
+  exec "${BROWSER}" "$@"
+elif command -v astra-browser >/dev/null 2>&1; then
+  exec astra-browser "$@"
+elif command -v astra-lite >/dev/null 2>&1; then
+  exec astra-lite "$@"
+elif command -v floria >/dev/null 2>&1; then
+  exec floria "$@"
+elif command -v firefox >/dev/null 2>&1; then
+  exec firefox "$@"
+else
+  exec xdg-open "https://"
+fi
+OBR
+  chmod +x "${pkgdir}/usr/local/bin/choros-open-browser"
+
+  cat > "${pkgdir}/usr/share/applications/choros-open-browser.desktop" <<'ODESK'
+[Desktop Entry]
+Type=Application
+Name=ChorOS Default Browser
+Exec=/usr/local/bin/choros-open-browser
+NoDisplay=true
+ODESK
 
   # Semi-transparent Alacritty config (matches user's 0.75 opacity & Ctrl+C/V bindings)
   cat > "${pkgdir}/etc/skel/.config/alacritty/alacritty.toml" <<'ALACRITTY'
@@ -114,11 +141,24 @@ picture-options='zoom'
 
 [org/gnome/desktop/default-applications/terminal]
 exec='alacritty'
+
+[org/gnome/settings-daemon/plugins/media-keys]
+custom-keybindings=['/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-browser/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-dolphin/']
+
+[org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-browser]
+binding='<Super>w'
+command='/usr/local/bin/choros-open-browser'
+name='ChorOS Browser'
+
+[org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-dolphin]
+binding='<Super>e'
+command='dolphin'
+name='Dolphin File Manager'
 DCONF
   command -v dconf &>/dev/null && dconf update || true
 fi
 
-# 5. Configure default dark theme & Alacritty for KDE Plasma
+# 5. Configure default dark theme, Alacritty & Win+W / Win+E shortcuts for KDE Plasma
 mkdir -p /etc/skel/.config
 cat > /etc/skel/.config/kdeglobals <<'KDE'
 [General]
@@ -129,11 +169,31 @@ TerminalApplication=alacritty
 LookAndFeelPackage=org.kde.breezedark.desktop
 KDE
 
-# 6. Configure default dark wallpaper & Alacritty for Xfce
+cat > /etc/skel/.config/kglobalshortcutsrc <<'KSHORT'
+[services][choros-open-browser.desktop]
+_launch=Meta+W
+
+[services][org.kde.dolphin.desktop]
+_launch=Meta+E
+KSHORT
+
+# 6. Configure default dark wallpaper, Alacritty & Win+W / Win+E shortcuts for Xfce
 mkdir -p /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml
 cat > /etc/skel/.config/xfce4/helpers.rc <<'XFCEH'
 TerminalEmulator=alacritty
 XFCEH
+
+cat > /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml <<'XFCEK'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-keyboard-shortcuts" version="1.0">
+  <property name="commands" type="empty">
+    <property name="custom" type="empty">
+      <property name="&lt;Super&gt;w" type="string" value="/usr/local/bin/choros-open-browser"/>
+      <property name="&lt;Super&gt;e" type="string" value="dolphin"/>
+    </property>
+  </property>
+</channel>
+XFCEK
 cat > /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml <<'XFCE'
 <?xml version="1.0" encoding="UTF-8"?>
 <channel name="xfce4-desktop" version="1.0">
