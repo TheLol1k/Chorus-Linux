@@ -7,7 +7,105 @@ license=('MIT')
 depends=('bash')
 
 package() {
-  install -dm755 "${pkgdir}/usr/local/bin" "${pkgdir}/etc/choros" "${pkgdir}/etc/skel/.config/alacritty" "${pkgdir}/usr/share/applications"
+  install -dm755 "${pkgdir}/usr/local/bin" "${pkgdir}/etc/choros" "${pkgdir}/etc/skel/.config/alacritty" "${pkgdir}/usr/share/applications" "${pkgdir}/etc/xdg/autostart"
+
+  # Non-intrusive GitHub release update notifier (checks on login, never forces updates)
+  cat > "${pkgdir}/usr/local/bin/choros-update-checker" <<'UPD'
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Wait briefly for network connection after login
+sleep 12
+
+REPO="TheLol1k/Linux-Chorus"
+LOCAL_VER="v1.0.0"
+[ -f /etc/choros/version ] && LOCAL_VER="$(tr -d '[:space:]' < /etc/choros/version)"
+
+JSON="$(curl -fsSL --max-time 10 -H "Accept: application/vnd.github+json" \
+  "https://api.github.com/repos/${REPO}/releases/latest" 2>/dev/null || true)"
+[ -n "${JSON}" ] || exit 0
+
+PARSED="$(python3 - "${LOCAL_VER}" <<'PY' <<< "${JSON}"
+import json, sys
+
+local_ver = sys.argv[1].lstrip('v')
+try:
+    data = json.load(sys.stdin)
+except Exception:
+    sys.exit(0)
+
+tag = (data.get("tag_name") or "").strip()
+if not tag or tag.lstrip('v') == local_ver:
+    sys.exit(0)
+
+name = (data.get("name") or f"ChorOS {tag}").strip()
+url = (data.get("html_url") or f"https://github.com/TheLol1k/Linux-Chorus/releases").strip()
+body = (data.get("body") or "Описание изменений доступно на странице релиза.").strip()
+short = " ".join(body.splitlines()[:3]).strip()
+if len(short) > 220:
+    short = short[:217] + "..."
+
+print(tag)
+print(name)
+print(url)
+print(short)
+print("---BODY---")
+print(body)
+PY
+)"
+
+[ -n "${PARSED}" ] || exit 0
+
+LATEST_TAG="$(printf '%s\n' "${PARSED}" | sed -n '1p')"
+RELEASE_NAME="$(printf '%s\n' "${PARSED}" | sed -n '2p')"
+RELEASE_URL="$(printf '%s\n' "${PARSED}" | sed -n '3p')"
+SHORT_NOTES="$(printf '%s\n' "${PARSED}" | sed -n '4p')"
+FULL_BODY="$(printf '%s\n' "${PARSED}" | sed '1,/^---BODY---$/d')"
+
+if command -v notify-send >/dev/null 2>&1; then
+  ACTION="$(notify-send \
+    --app-name="ChorOS" \
+    --icon="choros-logo" \
+    --urgency=normal \
+    --action="details=Показать изменения" \
+    --action="open=Открыть GitHub" \
+    "Доступно обновление ChorOS (${LATEST_TAG})" \
+    "${SHORT_NOTES}\n\nУстановка необязательна — обновитесь, когда будет удобно." 2>/dev/null || true)"
+
+  if [ "${ACTION}" = "open" ]; then
+    /usr/local/bin/choros-open-browser "${RELEASE_URL}" >/dev/null 2>&1 &
+  elif [ "${ACTION}" = "details" ]; then
+    MSG="Вышло обновление ${RELEASE_NAME} (установлена: ${LOCAL_VER})
+
+Что изменилось:
+${FULL_BODY}
+
+Обновление полностью добровольное.
+Для обновления пакетов используйте: sudo pacman -Syu
+Страница релиза: ${RELEASE_URL}"
+    if command -v kdialog >/dev/null 2>&1; then
+      kdialog --title "Обновление ChorOS (${LATEST_TAG})" --msgbox "${MSG}"
+    elif command -v zenity >/dev/null 2>&1; then
+      zenity --info --width=520 --title="Обновление ChorOS (${LATEST_TAG})" --text="${MSG}"
+    else
+      /usr/local/bin/choros-open-browser "${RELEASE_URL}" >/dev/null 2>&1 &
+    fi
+  fi
+fi
+UPD
+  chmod +x "${pkgdir}/usr/local/bin/choros-update-checker"
+
+  cat > "${pkgdir}/etc/xdg/autostart/choros-update-checker.desktop" <<'AUTOUPD'
+[Desktop Entry]
+Type=Application
+Name=ChorOS Update Checker
+Comment=Checks GitHub for new ChorOS releases on startup without forcing installation
+Exec=/usr/local/bin/choros-update-checker
+Icon=choros-logo
+Terminal=false
+OnlyShowIn=KDE;GNOME;XFCE;Hyprland;
+X-GNOME-Autostart-enabled=true
+AUTOUPD
 
   # Universal browser launcher (opens whichever browser was selected in installer)
   cat > "${pkgdir}/usr/local/bin/choros-open-browser" <<'OBR'

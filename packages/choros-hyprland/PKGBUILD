@@ -28,6 +28,7 @@ env = MOZ_ENABLE_WAYLAND,1
 exec-once = /usr/lib/polkit-kde-authentication-agent-1
 exec-once = swaybg -i /usr/share/backgrounds/choros/default.jpg -m fill
 exec-once = sh -c 'command -v qs >/dev/null && qs -c noctalia-shell || (command -v noctalia-shell >/dev/null && noctalia-shell)'
+exec-once = /usr/local/bin/choros-update-checker
 
 # Input (RU / EN with Alt+Shift)
 input {

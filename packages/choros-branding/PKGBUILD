@@ -10,8 +10,9 @@ install=choros-branding.install
 package() {
   local assets_dir="${startdir}/../../assets"
 
-  # Store canonical os-release template (applied via pacman hook so it never conflicts with filesystem)
-  install -dm755 "${pkgdir}/usr/share/choros"
+  # Store canonical os-release template and ChorOS version
+  install -dm755 "${pkgdir}/usr/share/choros" "${pkgdir}/etc/choros"
+  echo "v${pkgver}" > "${pkgdir}/etc/choros/version"
   cat > "${pkgdir}/usr/share/choros/os-release" <<'EOF'
 NAME="Linux Chorus"
 PRETTY_NAME="ChorOS (Linux Chorus)"
