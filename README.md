@@ -1,13 +1,18 @@
 <div align="center">
   <img src="assets/choros-logo.svg" alt="ChorOS Logo" width="110" height="110" />
   <h1>ChorOS · Linux Chorus</h1>
-  <p><b>Быстрый и стильный Linux-дистрибутив на базе Arch Linux + CachyOS с красивым загрузчиком Limine и онлайн-установщиком Calamares.</b></p>
+  <p><b>Быстрый и стильный Linux-дистрибутив на базе Arch Linux + CachyOS с собственным установщиком на PyQt6 и красивым загрузчиком Limine.</b></p>
 
   <p>
+    <b>🇷🇺 Русский</b> · <a href="README.en.md">🇬🇧 English</a>
+  </p>
+
+  <p>
+    <a href="https://github.com/TheLol1k/Linux-Chorus/releases/latest"><img src="https://img.shields.io/badge/Скачать-v1.0.0_ISO-00c9b7?style=for-the-badge&logo=github&logoColor=ffffff" alt="Скачать v1.0.0 ISO" /></a>
     <img src="https://img.shields.io/badge/Arch_Linux-Base-0d111c?style=for-the-badge&logo=archlinux&logoColor=00f5d4" alt="Arch Linux" />
-    <img src="https://img.shields.io/badge/Kernel-linux--cachyos-0d111c?style=for-the-badge&logo=linux&logoColor=2ea8ff" alt="CachyOS Kernel" />
+    <img src="https://img.shields.io/badge/Kernel-Linux_Chorus-0d111c?style=for-the-badge&logo=linux&logoColor=2ea8ff" alt="Linux Chorus Kernel" />
     <img src="https://img.shields.io/badge/Bootloader-Limine-0d111c?style=for-the-badge&logoColor=8a5cff" alt="Limine" />
-    <img src="https://img.shields.io/badge/Installer-Calamares-0d111c?style=for-the-badge&logoColor=38bdf8" alt="Calamares" />
+    <img src="https://img.shields.io/badge/Installer-ChorOS_PyQt6-0d111c?style=for-the-badge&logoColor=38bdf8" alt="ChorOS Installer" />
     <img src="https://img.shields.io/badge/AUR-yay_ready-0d111c?style=for-the-badge&logoColor=00f5d4" alt="yay" />
   </p>
 
@@ -30,7 +35,7 @@
 
 * **Мощь Arch Linux + CachyOS:** официальные репозитории `core`, `extra`, `multilib`, ядро `linux-cachyos`, твики `cachyos-settings` / `ananicy-cpp`, автоматическое подключение оптимизированных репозиториев `cachyos-v3` под ваш процессор и предустановленный **`yay`** для AUR.
 * **Красивый загрузчик Limine:** фирменное оформление ChorOS, поддержка снапшотов Btrfs и автоматический **dual-boot с Windows 11** (`efi_chainload`).
-* **Умный Live ISO на KDE Plasma:** лёгкий онлайн-установщик **Calamares**, который скачивает только выбранное окружение, видеодрайверы и приложения.
+* **Собственный Live ISO на KDE Plasma:** нативный тёмный установщик **ChorOS (PyQt6)** со шрифтом `Inter`, превью главных страниц браузеров и безопасным **dual-boot с Windows 11**.
 * **Драйверы под любое железо:** выбор видеодрайвера в установщике (**NVIDIA** `nvidia-open-dkms` с автонастройкой `nvidia_drm.modeset=1` для Wayland, **AMD** `vulkan-radeon`, **Intel / VM**) + микрокод, Wi-Fi, Bluetooth, PipeWire, NTFS/exFAT/Btrfs.
 * **Обновления «по воздуху» без переустановки:** при каждом запуске система проверяет новый релиз в `TheLol1k/Linux-Chorus`, показывает список изменений и предлагает кнопку **«Обновить сейчас»** (`choros-update` через онлайн-репозиторий GitHub Releases) — без принуждения и без сброса данных.
 
