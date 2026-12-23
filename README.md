@@ -114,4 +114,4 @@ sudo ./scripts/build-iso.sh
 ## Авторы
 
 * **[TheLol1k](https://github.com/TheLol1k)** — создатель ChorOS (Linux Chorus) и Astra Browser
-* **[BellienSystem](https://github.com/BellienSystem)** — соавтор и создатель Floria Browser
+* **[BellienSystem](https://github.com/BellienSystem)** — создатель ChorOS (Linux Chorus) и Floria Browser
