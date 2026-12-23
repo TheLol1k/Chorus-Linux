@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="chorosGrad" x1="16" y1="16" x2="112" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00f5d4"/>
+      <stop offset="52%" stop-color="#2ea8ff"/>
+      <stop offset="100%" stop-color="#8a5cff"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="#070b18"/>
+  <path d="M96 32C80 20 52 24 36 42C26 54 22 70 24 84C32 66 48 54 68 52C78 52 86 54 92 58L102 42C100 38 98 34 96 32Z" fill="url(#chorosGrad)"/>
+  <path d="M26 88C32 72 46 62 62 62C68 62 72 64 76 66C64 72 58 80 56 90C44 88 34 88 26 94V88Z" fill="url(#chorosGrad)"/>
+  <path d="M26 98C38 90 54 90 66 98C76 104 88 104 100 94L108 104C92 120 66 122 44 110C36 106 30 102 26 98Z" fill="url(#chorosGrad)"/>
+</svg>

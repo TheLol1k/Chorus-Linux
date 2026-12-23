@@ -1,0 +1,81 @@
+# === Base & Kernel (Arch + CachyOS) ===
+base
+base-devel
+linux-cachyos
+linux-cachyos-headers
+linux-firmware
+amd-ucode
+intel-ucode
+mkinitcpio
+mkinitcpio-archiso
+syslinux
+efibootmgr
+limine
+arch-install-scripts
+
+# === CachyOS & AUR ===
+cachyos-keyring
+cachyos-mirrorlist
+cachyos-v3-mirrorlist
+cachyos-settings
+ananicy-cpp
+yay
+
+# === ChorOS Branding & Defaults ===
+choros-branding
+choros-wallpapers
+choros-limine-theme
+choros-settings
+
+# === Live Session: KDE Plasma ===
+plasma-desktop
+plasma-nm
+plasma-pa
+kscreen
+kde-gtk-config
+breeze
+breeze-gtk
+sddm
+konsole
+dolphin
+mousepad
+gparted
+wayland
+xorg-server
+mesa
+vulkan-radeon
+vulkan-intel
+
+# === Installer (Calamares) ===
+calamares
+
+# === Audio, Network & Filesystems ===
+networkmanager
+bluez
+bluez-utils
+pipewire
+pipewire-alsa
+pipewire-pulse
+pipewire-jack
+wireplumber
+sof-firmware
+btrfs-progs
+dosfstools
+ntfs-3g
+exfatprogs
+parted
+gptfdisk
+os-prober
+
+# === Utilities & Fonts ===
+git
+curl
+wget
+fastfetch
+btop
+sudo
+openssh
+noto-fonts
+noto-fonts-emoji
+ttf-dejavu
+ttf-liberation

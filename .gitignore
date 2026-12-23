@@ -1,0 +1,13 @@
+# Build outputs & ISO work directories
+out/
+work/
+
+# Compiled packages & AppImages (exceed GitHub 100 MB limit; built via scripts/build-repo.sh)
+repo/*.pkg.tar.zst
+repo/*.db*
+repo/*.files*
+packages/*/pkg/
+packages/*/src/
+packages/*/*.pkg.tar.zst
+packages/*/*.AppImage
+archiso/airootfs/opt/choros-repo/

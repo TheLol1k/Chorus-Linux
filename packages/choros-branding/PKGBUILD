@@ -1,0 +1,84 @@
+pkgname=choros-branding
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="ChorOS (Linux Chorus) OS identity, logos, fastfetch config and pacman hook"
+arch=('any')
+license=('MIT')
+depends=('bash')
+install=choros-branding.install
+
+package() {
+  local assets_dir="${startdir}/../../assets"
+
+  # Store canonical os-release template (applied via pacman hook so it never conflicts with filesystem)
+  install -dm755 "${pkgdir}/usr/share/choros"
+  cat > "${pkgdir}/usr/share/choros/os-release" <<'EOF'
+NAME="Linux Chorus"
+PRETTY_NAME="ChorOS (Linux Chorus)"
+ID=choros
+ID_LIKE=arch
+BUILD_ID=rolling
+ANSI_COLOR="38;2;0;229;255"
+HOME_URL="https://github.com/TheLol1k"
+DOCUMENTATION_URL="https://wiki.archlinux.org/"
+SUPPORT_URL="https://github.com/TheLol1k"
+BUG_REPORT_URL="https://github.com/TheLol1k"
+LOGO=choros-logo
+EOF
+
+  # Pacman hook to keep ChorOS branding intact across filesystem upgrades
+  install -dm755 "${pkgdir}/usr/share/libalpm/hooks"
+  cat > "${pkgdir}/usr/share/libalpm/hooks/90-choros-os-release.hook" <<'EOF'
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = filesystem
+Target = choros-branding
+
+[Action]
+Description = Applying ChorOS (Linux Chorus) os-release branding...
+When = PostTransaction
+Exec = /usr/bin/install -Dm644 /usr/share/choros/os-release /usr/lib/os-release
+EOF
+
+  # Logos
+  install -Dm644 "${assets_dir}/choros-logo.jpg" "${pkgdir}/usr/share/pixmaps/choros-logo.jpg"
+  install -Dm644 "${assets_dir}/choros-logo.svg" "${pkgdir}/usr/share/pixmaps/choros-logo.svg"
+  install -Dm644 "${assets_dir}/choros-logo.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/choros-logo.svg"
+
+  # Default Fastfetch configuration
+  install -dm755 "${pkgdir}/etc/skel/.config/fastfetch"
+  cat > "${pkgdir}/etc/skel/.config/fastfetch/config.jsonc" <<'EOF'
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "type": "small",
+    "color": {
+      "1": "cyan",
+      "2": "blue"
+    }
+  },
+  "display": {
+    "separator": " ❯ "
+  },
+  "modules": [
+    "title",
+    "separator",
+    { "type": "os", "key": "OS", "format": "ChorOS (Linux Chorus) {12}" },
+    "kernel",
+    "uptime",
+    "packages",
+    "shell",
+    "de",
+    "wm",
+    "cpu",
+    "gpu",
+    "memory",
+    "disk",
+    "break",
+    "colors"
+  ]
+}
+EOF
+}

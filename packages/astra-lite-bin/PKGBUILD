@@ -1,0 +1,46 @@
+pkgname=astra-lite-bin
+pkgver=1.1.2
+pkgrel=1
+pkgdesc="Astra Lite — lightweight low-RAM edition of Astra Browser"
+arch=('x86_64')
+url="https://github.com/TheLol1k/Astra-Browser"
+license=('MPL-2.0')
+depends=('gtk3' 'nss' 'alsa-lib' 'libxss' 'mesa')
+options=('!strip')
+source=("Astra-Lite-x86_64-${pkgver}.AppImage::https://github.com/TheLol1k/Astra-Browser/releases/download/v${pkgver}/Astra-Lite-x86_64.AppImage")
+sha256sums=('SKIP')
+
+prepare() {
+  chmod +x "Astra-Lite-x86_64-${pkgver}.AppImage"
+  rm -rf squashfs-root
+  "./Astra-Lite-x86_64-${pkgver}.AppImage" --appimage-extract >/dev/null
+}
+
+package() {
+  install -dm755 "${pkgdir}/opt/astra-lite"
+  cp -a squashfs-root/. "${pkgdir}/opt/astra-lite/"
+
+  install -dm755 "${pkgdir}/usr/bin"
+  cat > "${pkgdir}/usr/bin/astra-lite" <<'EOF'
+#!/usr/bin/env sh
+exec /opt/astra-lite/AppRun "$@"
+EOF
+  chmod +x "${pkgdir}/usr/bin/astra-lite"
+
+  install -Dm644 "${startdir}/../../assets/icons/astra.svg" \
+    "${pkgdir}/usr/share/icons/hicolor/scalable/apps/astra-lite.svg"
+
+  install -dm755 "${pkgdir}/usr/share/applications"
+  cat > "${pkgdir}/usr/share/applications/astra-lite.desktop" <<'EOF'
+[Desktop Entry]
+Name=Astra Lite
+Comment=Lightweight low-RAM browser
+Exec=/usr/bin/astra-lite %U
+Terminal=false
+Type=Application
+Icon=astra-lite
+Categories=Network;WebBrowser;
+MimeType=text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+StartupWMClass=Astra Lite
+EOF
+}

@@ -1,0 +1,54 @@
+pkgname=choros-wallpapers
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Official wallpaper collection for ChorOS (Linux Chorus)"
+arch=('any')
+license=('MIT')
+
+package() {
+  local wp_dir="${startdir}/../../assets/wallpapers"
+  install -dm755 "${pkgdir}/usr/share/backgrounds/choros"
+  install -Dm644 "${wp_dir}/choros-dark.jpg"      "${pkgdir}/usr/share/backgrounds/choros/choros-dark.jpg"
+  install -Dm644 "${wp_dir}/choros-waves.jpg"     "${pkgdir}/usr/share/backgrounds/choros/choros-waves.jpg"
+  install -Dm644 "${wp_dir}/choros-light.jpg"     "${pkgdir}/usr/share/backgrounds/choros/choros-light.jpg"
+  install -Dm644 "${wp_dir}/choros-mountains.jpg" "${pkgdir}/usr/share/backgrounds/choros/choros-mountains.jpg"
+  install -Dm644 "${wp_dir}/choros-synthwave.jpg" "${pkgdir}/usr/share/backgrounds/choros/choros-synthwave.jpg"
+
+  # Stable symlink for default wallpaper across all 4 DEs
+  ln -sf /usr/share/backgrounds/choros/choros-dark.jpg "${pkgdir}/usr/share/backgrounds/choros/default.jpg"
+
+  # GNOME background properties XML
+  install -dm755 "${pkgdir}/usr/share/gnome-background-properties"
+  cat > "${pkgdir}/usr/share/gnome-background-properties/choros-wallpapers.xml" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
+<wallpapers>
+  <wallpaper deleted="false">
+    <name>ChorOS Dark (Default)</name>
+    <filename>/usr/share/backgrounds/choros/choros-dark.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/choros/choros-dark.jpg</filename-dark>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>ChorOS Neon Waves</name>
+    <filename>/usr/share/backgrounds/choros/choros-waves.jpg</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>ChorOS Light Minimal</name>
+    <filename>/usr/share/backgrounds/choros/choros-light.jpg</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>ChorOS Mountains</name>
+    <filename>/usr/share/backgrounds/choros/choros-mountains.jpg</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>ChorOS Synthwave</name>
+    <filename>/usr/share/backgrounds/choros/choros-synthwave.jpg</filename>
+    <options>zoom</options>
+  </wallpaper>
+</wallpapers>
+EOF
+}

@@ -1,0 +1,131 @@
+pkgname=choros-settings
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="ChorOS (Linux Chorus) post-install defaults, DE theming, default browser and CachyOS CPU repo optimizer"
+arch=('any')
+license=('MIT')
+depends=('bash')
+
+package() {
+  install -dm755 "${pkgdir}/usr/local/bin"
+
+  cat > "${pkgdir}/usr/local/bin/choros-postinstall" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+
+echo "[ChorOS] Running post-installation configuration..."
+
+# 1. Enable CachyOS x86-64-v3 / v4 repos automatically if CPU supports them
+if grep -qE 'avx2.*bmi2.*fma|fma.*avx2.*bmi2' /proc/cpuinfo; then
+  if ! grep -q '^\[cachyos-v3\]' /etc/pacman.conf; then
+    sed -i '/^\[cachyos\]/i [cachyos-v3]\nInclude = /etc/pacman.d/cachyos-v3-mirrorlist\n\n[cachyos-core-v3]\nInclude = /etc/pacman.d/cachyos-v3-mirrorlist\n\n[cachyos-extra-v3]\nInclude = /etc/pacman.d/cachyos-v3-mirrorlist\n' /etc/pacman.conf || true
+  fi
+fi
+
+# 2. Polish pacman.conf
+sed -i 's/^#Color/Color/' /etc/pacman.conf || true
+sed -i 's/^#ParallelDownloads.*/ParallelDownloads = 10/' /etc/pacman.conf || true
+
+# 3. Detect installed browser and set as system default across all 4 DEs
+BROWSER_BIN="firefox"
+BROWSER_DESKTOP="firefox.desktop"
+
+if command -v astra-browser &>/dev/null; then
+  BROWSER_BIN="astra-browser"
+  BROWSER_DESKTOP="astra-browser.desktop"
+elif command -v astra-lite &>/dev/null; then
+  BROWSER_BIN="astra-lite"
+  BROWSER_DESKTOP="astra-lite.desktop"
+elif command -v floria &>/dev/null; then
+  BROWSER_BIN="floria"
+  BROWSER_DESKTOP="floria.desktop"
+fi
+
+echo "[ChorOS] Setting default browser: ${BROWSER_BIN} (${BROWSER_DESKTOP})"
+mkdir -p /etc/xdg /etc/skel/.config
+cat > /etc/xdg/mimeapps.list <<MIME
+[Default Applications]
+text/html=${BROWSER_DESKTOP}
+x-scheme-handler/http=${BROWSER_DESKTOP}
+x-scheme-handler/https=${BROWSER_DESKTOP}
+x-scheme-handler/about=${BROWSER_DESKTOP}
+x-scheme-handler/unknown=${BROWSER_DESKTOP}
+application/xhtml+xml=${BROWSER_DESKTOP}
+MIME
+cp /etc/xdg/mimeapps.list /etc/skel/.config/mimeapps.list
+
+grep -q '^BROWSER=' /etc/environment 2>/dev/null && \
+  sed -i "s|^BROWSER=.*|BROWSER=${BROWSER_BIN}|" /etc/environment || \
+  echo "BROWSER=${BROWSER_BIN}" >> /etc/environment
+
+# 4. Configure default dark theme & ChorOS Dark wallpaper for GNOME
+if command -v gsettings &>/dev/null || [ -d /usr/share/glib-2.0/schemas ]; then
+  mkdir -p /etc/dconf/profile /etc/dconf/db/local.d
+  cat > /etc/dconf/profile/user <<'DCONF'
+user-db:user
+system-db:local
+DCONF
+  cat > /etc/dconf/db/local.d/01-choros <<'DCONF'
+[org/gnome/desktop/interface]
+color-scheme='prefer-dark'
+
+[org/gnome/desktop/background]
+picture-uri='file:///usr/share/backgrounds/choros/default.jpg'
+picture-uri-dark='file:///usr/share/backgrounds/choros/default.jpg'
+picture-options='zoom'
+DCONF
+  command -v dconf &>/dev/null && dconf update || true
+fi
+
+# 5. Configure default dark wallpaper for KDE Plasma
+mkdir -p /etc/skel/.config
+cat > /etc/skel/.config/kdeglobals <<'KDE'
+[General]
+ColorScheme=BreezeDark
+
+[KDE]
+LookAndFeelPackage=org.kde.breezedark.desktop
+KDE
+
+# 6. Configure default dark wallpaper for Xfce
+mkdir -p /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml
+cat > /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml <<'XFCE'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-desktop" version="1.0">
+  <property name="backdrop" type="empty">
+    <property name="screen0" type="empty">
+      <property name="monitor0" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="last-image" type="string" value="/usr/share/backgrounds/choros/default.jpg"/>
+          <property name="image-style" type="int" value="5"/>
+        </property>
+      </property>
+    </property>
+  </property>
+</channel>
+XFCE
+
+# 7. Enable appropriate Display Manager & core services
+systemctl enable NetworkManager.service || true
+systemctl enable bluetooth.service || true
+systemctl enable cups.service || true
+systemctl enable ananicy-cpp.service 2>/dev/null || true
+
+if pacman -Qq gdm &>/dev/null && pacman -Qq gnome-shell &>/dev/null; then
+  systemctl enable gdm.service || true
+elif pacman -Qq sddm &>/dev/null; then
+  systemctl enable sddm.service || true
+fi
+
+# Apply /etc/skel to created user homes
+for home_dir in /home/*; do
+  [ -d "${home_dir}" ] || continue
+  user_name="$(basename "${home_dir}")"
+  cp -rn /etc/skel/. "${home_dir}/" 2>/dev/null || true
+  chown -R "${user_name}:${user_name}" "${home_dir}" 2>/dev/null || true
+done
+
+echo "[ChorOS] Post-installation complete."
+EOF
+  chmod +x "${pkgdir}/usr/local/bin/choros-postinstall"
+}
