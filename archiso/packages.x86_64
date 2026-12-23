@@ -32,6 +32,8 @@ plasma-desktop
 plasma-workspace
 qt6-wayland
 xdg-desktop-portal-kde
+polkit-kde-agent
+xorg-xhost
 plasma-nm
 plasma-pa
 kscreen
