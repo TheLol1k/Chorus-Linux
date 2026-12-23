@@ -1,0 +1,52 @@
+name: Publish ChorOS Pacman Repository
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'packages/**'
+      - 'assets/**'
+      - 'scripts/build-repo.sh'
+      - '.github/workflows/publish-repo.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-repo:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:base-devel
+    steps:
+      - name: Install dependencies
+        run: |
+          pacman -Syu --noconfirm --needed git curl tar zstd fuse2
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build ChorOS packages and pacman repo
+        run: |
+          useradd -m builder
+          chown -R builder:builder .
+          su - builder -c "cd '$PWD' && chmod +x scripts/build-repo.sh && ./scripts/build-repo.sh --with-browsers"
+          # GitHub Releases does not store symlinks; provide real files for .db and .files
+          rm -f repo/choros.db repo/choros.files
+          cp repo/choros.db.tar.gz repo/choros.db
+          cp repo/choros.files.tar.gz repo/choros.files
+          ls -lh repo/
+
+      - name: Publish pacman repo to GitHub Release (tag 'repo')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: repo
+          name: "ChorOS Pacman Repository (rolling)"
+          body: "Автоматически собранный pacman-репозиторий ChorOS (Linux Chorus). Используется командой `pacman -Syu` и `choros-update`."
+          prerelease: true
+          files: |
+            repo/*.pkg.tar.zst
+            repo/choros.db
+            repo/choros.db.tar.gz
+            repo/choros.files
+            repo/choros.files.tar.gz

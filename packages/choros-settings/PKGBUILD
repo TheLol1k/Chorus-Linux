@@ -62,17 +62,20 @@ RELEASE_URL="$(printf '%s\n' "${PARSED}" | sed -n '3p')"
 SHORT_NOTES="$(printf '%s\n' "${PARSED}" | sed -n '4p')"
 FULL_BODY="$(printf '%s\n' "${PARSED}" | sed '1,/^---BODY---$/d')"
 
-if command -v notify-send >/dev/null 2>&1; then
+  if command -v notify-send >/dev/null 2>&1; then
   ACTION="$(notify-send \
     --app-name="ChorOS" \
     --icon="choros-logo" \
     --urgency=normal \
+    --action="update=Обновить сейчас" \
     --action="details=Показать изменения" \
     --action="open=Открыть GitHub" \
     "Доступно обновление ChorOS (${LATEST_TAG})" \
     "${SHORT_NOTES}\n\nУстановка необязательна — обновитесь, когда будет удобно." 2>/dev/null || true)"
 
-  if [ "${ACTION}" = "open" ]; then
+  if [ "${ACTION}" = "update" ]; then
+    alacritty -e /usr/local/bin/choros-update --pause >/dev/null 2>&1 &
+  elif [ "${ACTION}" = "open" ]; then
     /usr/local/bin/choros-open-browser "${RELEASE_URL}" >/dev/null 2>&1 &
   elif [ "${ACTION}" = "details" ]; then
     MSG="Вышло обновление ${RELEASE_NAME} (установлена: ${LOCAL_VER})
@@ -81,7 +84,7 @@ if command -v notify-send >/dev/null 2>&1; then
 ${FULL_BODY}
 
 Обновление полностью добровольное.
-Для обновления пакетов используйте: sudo pacman -Syu
+Для обновления без переустановки выполните: choros-update
 Страница релиза: ${RELEASE_URL}"
     if command -v kdialog >/dev/null 2>&1; then
       kdialog --title "Обновление ChorOS (${LATEST_TAG})" --msgbox "${MSG}"
@@ -94,6 +97,52 @@ ${FULL_BODY}
 fi
 UPD
   chmod +x "${pkgdir}/usr/local/bin/choros-update-checker"
+
+  # Safe in-place OTA system updater (updates Arch + CachyOS + ChorOS packages without wiping data)
+  cat > "${pkgdir}/usr/local/bin/choros-update" <<'CUPD'
+#!/usr/bin/env bash
+set -euo pipefail
+
+PAUSE=false
+for arg in "$@"; do
+  [ "${arg}" = "--pause" ] && PAUSE=true
+done
+
+echo "=================================================="
+echo "  ChorOS (Linux Chorus) — Обновление системы"
+echo "=================================================="
+echo "Личные файлы и настройки не затрагиваются."
+echo ""
+
+sudo pacman -Syu
+
+if command -v yay >/dev/null 2>&1; then
+  echo ""
+  read -r -p "Обновить также AUR-пакеты через yay? [y/N]: " ans
+  if [[ "${ans}" =~ ^[YyДд]$ ]]; then
+    yay -Sua
+  fi
+fi
+
+echo ""
+echo "✓ Обновление ChorOS завершено!"
+if [ "${PAUSE}" = true ]; then
+  read -r -p "Нажмите Enter, чтобы закрыть окно..."
+fi
+CUPD
+  chmod +x "${pkgdir}/usr/local/bin/choros-update"
+
+  cat > "${pkgdir}/usr/share/applications/choros-update.desktop" <<'CUPDD'
+[Desktop Entry]
+Type=Application
+Name=Обновить ChorOS
+GenericName=Обновление системы
+Comment=Обновить ChorOS (Linux Chorus), драйверы и приложения без переустановки
+Exec=alacritty -e /usr/local/bin/choros-update --pause
+Icon=choros-logo
+Terminal=false
+Categories=System;Settings;
+CUPDD
 
   cat > "${pkgdir}/etc/xdg/autostart/choros-update-checker.desktop" <<'AUTOUPD'
 [Desktop Entry]
@@ -181,7 +230,8 @@ if grep -qE 'avx2.*bmi2.*fma|fma.*avx2.*bmi2' /proc/cpuinfo; then
   fi
 fi
 
-# 2. Polish pacman.conf
+# 2. Switch [choros] repo from Live ISO local path to online GitHub Releases OTA repo & polish pacman.conf
+sed -i 's|^Server = file:///opt/choros-repo|Server = https://github.com/TheLol1k/Linux-Chorus/releases/download/repo|' /etc/pacman.conf || true
 sed -i 's/^#Color/Color/' /etc/pacman.conf || true
 sed -i 's/^#ParallelDownloads.*/ParallelDownloads = 10/' /etc/pacman.conf || true
 
