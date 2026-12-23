@@ -48,16 +48,39 @@ EOF
   install -Dm644 "${assets_dir}/choros-logo.svg" "${pkgdir}/usr/share/pixmaps/choros-logo.svg"
   install -Dm644 "${assets_dir}/choros-logo.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/choros-logo.svg"
 
+  # Custom ChorOS stylized wave "C" ASCII logo for fastfetch (cyan -> blue -> purple)
+  cat > "${pkgdir}/usr/share/choros/fastfetch-logo.txt" <<'ASCII'
+$1         ▄▄██████████████▄▄
+$1      ▄████▀▀▀        ▀▀▀████▄
+$1    ▄███▀                  ▀███
+$1   ███▀    ▄▄████████▄▄      ▀
+$2  ███    ▄███▀▀    ▀▀▀██
+$2  ███   ███▀
+$2  ███   ▀██▄
+$3   ███▄    ▀▀████████▄▄      ▄
+$3    ▀███▄                  ▄███
+$3      ▀████▄▄▄        ▄▄▄████▀
+$3         ▀▀██████████████▀▀
+$2             C h o r O S
+ASCII
+
   # Default Fastfetch configuration
   install -dm755 "${pkgdir}/etc/skel/.config/fastfetch"
   cat > "${pkgdir}/etc/skel/.config/fastfetch/config.jsonc" <<'EOF'
 {
   "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
   "logo": {
-    "type": "small",
+    "source": "/usr/share/choros/fastfetch-logo.txt",
+    "type": "file",
+    "padding": {
+      "top": 1,
+      "left": 1,
+      "right": 3
+    },
     "color": {
-      "1": "cyan",
-      "2": "blue"
+      "1": "38;2;0;245;212",
+      "2": "38;2;46;168;255",
+      "3": "38;2;138;92;255"
     }
   },
   "display": {
@@ -67,7 +90,7 @@ EOF
     "title",
     "separator",
     { "type": "os", "key": "OS", "format": "ChorOS (Linux Chorus) {12}" },
-    "kernel",
+    { "type": "command", "key": "Kernel", "text": "uname -r | sed 's/cachyos/chorus/g'" },
     "uptime",
     "packages",
     "shell",

@@ -1,16 +1,23 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -u
 
+LOG_FILE="/tmp/choros-calamares.log"
 sudo cp -rf /etc/choros-calamares/. /etc/calamares/ 2>/dev/null || true
 
 if [ -n "${DISPLAY:-}" ] && command -v xhost >/dev/null 2>&1; then
   xhost +SI:localuser:root >/dev/null 2>&1 || true
 fi
 
-exec sudo -E env \
+sudo -E env \
   DISPLAY="${DISPLAY:-:0}" \
-  WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}" \
+  WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}" \
   XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/1000}" \
   XAUTHORITY="${XAUTHORITY:-}" \
-  QT_QPA_PLATFORM=xcb \
-  /usr/bin/calamares "$@"
+  QT_QPA_PLATFORM="wayland;xcb" \
+  /usr/bin/calamares -d "$@" >"${LOG_FILE}" 2>&1
+RC=$?
+
+if [ "${RC}" -ne 0 ]; then
+  alacritty -e bash -c "echo '=== Calamares exited with code ${RC} ==='; tail -n 40 '${LOG_FILE}'; echo ''; read -p 'Press Enter to close...'" &
+fi
+exit "${RC}"
