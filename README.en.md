@@ -20,7 +20,6 @@
     <a href="#features">Features</a> ·
     <a href="#desktops--browsers">Desktops & Browsers</a> ·
     <a href="#wallpapers">Wallpapers</a> ·
-    <a href="#building-the-live-iso">Building the Live ISO</a> ·
     <a href="#authors">Authors</a>
   </p>
 </div>
@@ -85,34 +84,6 @@ Linux-Chorus/
 ├── assets/      # Logo, 5 wallpapers, and browser homepage screenshots
 ├── repo/        # Local pacman repository (built via scripts/build-repo.sh)
 └── scripts/     # Scripts to build the repo, build the ISO, and test in QEMU/KVM
-```
-
----
-
-## Building the Live ISO
-
-> Requires an Arch Linux (or Arch-based) host.
-
-### 1. Install build tools
-```bash
-sudo pacman -S --needed archiso qemu-desktop edk2-ovmf
-```
-
-### 2. Build the local ChorOS repository
-```bash
-./scripts/build-repo.sh --with-browsers
-```
-*(Or `./scripts/build-repo.sh` for a fast rebuild without re-downloading browser packages.)*
-
-### 3. Build the Live ISO
-```bash
-sudo ./scripts/build-iso.sh
-```
-The resulting image will be saved to `out/choros-*.iso`.
-
-### 4. Test in QEMU/KVM (UEFI)
-```bash
-./scripts/test-vm.sh
 ```
 
 ---
