@@ -9,10 +9,8 @@ fi
 
 sudo -E env \
   DISPLAY="${DISPLAY:-:0}" \
-  WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}" \
-  XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/1000}" \
   XAUTHORITY="${XAUTHORITY:-}" \
-  QT_QPA_PLATFORM="wayland;xcb" \
+  QT_QPA_PLATFORM="xcb" \
   /usr/local/bin/choros-installer "$@" >"${LOG_FILE}" 2>&1
 RC=$?
 

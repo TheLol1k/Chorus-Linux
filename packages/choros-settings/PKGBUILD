@@ -32,6 +32,29 @@ OnlyShowIn=KDE;
 X-KDE-Autostart-Phase=2
 KDEWPD
 
+  # Apply 2K ChorOS Dark wallpaper across any monitor name on Xfce (Live ISO & installed OS)
+  cat > "${pkgdir}/usr/local/bin/choros-apply-xfce-wallpaper" <<'XFCEWP'
+#!/usr/bin/env bash
+sleep 1
+if command -v xfconf-query >/dev/null 2>&1 && [ -f /usr/share/backgrounds/choros/default.jpg ]; then
+  for prop in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep -E 'last-image$'); do
+    xfconf-query -c xfce4-desktop -p "${prop}" -s /usr/share/backgrounds/choros/default.jpg >/dev/null 2>&1 || true
+  done
+  xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitorVirtual-1/workspace0/last-image -n -t string -s /usr/share/backgrounds/choros/default.jpg >/dev/null 2>&1 || true
+fi
+rm -f "${HOME}/.config/autostart/choros-xfce-wallpaper.desktop"
+XFCEWP
+  chmod +x "${pkgdir}/usr/local/bin/choros-apply-xfce-wallpaper"
+
+  cat > "${pkgdir}/etc/skel/.config/autostart/choros-xfce-wallpaper.desktop" <<'XFCEWPD'
+[Desktop Entry]
+Type=Application
+Name=Apply ChorOS Dark Wallpaper (Xfce)
+Exec=/usr/local/bin/choros-apply-xfce-wallpaper
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
+XFCEWPD
+
   # Non-intrusive GitHub release update notifier (checks on login, never forces updates)
   cat > "${pkgdir}/usr/local/bin/choros-update-checker" <<'UPD'
 #!/usr/bin/env bash

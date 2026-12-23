@@ -579,6 +579,17 @@ def check_internet():
     ).returncode == 0
 
 
+def detect_ram_gb():
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            if line.startswith("MemTotal:"):
+                kb = int(line.split()[1])
+                return kb / (1024 * 1024)
+    except Exception:
+        pass
+    return 0.0
+
+
 class LanguagePickerDialog(QDialog):
     """Shown first when booting Live ISO so the user picks the language before the installer opens."""
     def __init__(self):
@@ -1023,10 +1034,17 @@ class ChorosInstaller(QMainWindow):
         db.addWidget(self.lbl_diag_sec)
         self._net_ok = check_internet()
         self._efi_ok = Path("/sys/firmware/efi").exists()
+        self._ram_gb = detect_ram_gb()
+        self._ram_ok = self._ram_gb >= 1.8
         self.lbl_net = QLabel("", styleSheet=f"color: {'#34d399' if self._net_ok else '#fb7185'}; font-weight:600;")
+        self.lbl_ram = QLabel(
+            f"✓ RAM: {self._ram_gb:.1f} GB (min 2 GB)" if self._ram_ok else f"⚠ RAM: {self._ram_gb:.1f} GB (< 2 GB min!)",
+            styleSheet=f"color: {'#34d399' if self._ram_ok else '#fb7185'}; font-weight:600;"
+        )
         self.lbl_efi = QLabel("", styleSheet=f"color: {'#34d399' if self._efi_ok else '#fbbf24'};")
         self.lbl_limine = QLabel("", styleSheet="color: #38bdf8;")
         db.addWidget(self.lbl_net)
+        db.addWidget(self.lbl_ram)
         db.addWidget(self.lbl_efi)
         db.addWidget(self.lbl_limine)
         db.addStretch()

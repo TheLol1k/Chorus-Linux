@@ -26,27 +26,20 @@ choros-wallpapers
 choros-limine-theme
 choros-settings
 
-# === Live Session: KDE Plasma ===
-plasma-desktop
-plasma-workspace
-qt6-wayland
-xdg-desktop-portal-kde
-polkit-kde-agent
-xorg-xhost
-plasma-nm
-plasma-pa
-kscreen
-kde-gtk-config
-breeze
-breeze-gtk
+# === Live Session: Ultra-light Xfce4 (runs smoothly on 2 GB RAM & VMs without KVM) ===
+xfce4
+xfce4-whiskermenu-plugin
+network-manager-applet
+pavucontrol
+adwaita-icon-theme
 sddm
 alacritty
-konsole
 dolphin
 mousepad
 gparted
-wayland
 xorg-server
+xorg-xhost
+xf86-input-libinput
 mesa
 vulkan-radeon
 vulkan-intel
