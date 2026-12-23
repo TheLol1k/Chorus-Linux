@@ -1,2 +1,3 @@
 #!/usr/bin/env bash
-exec pkexec sh -c 'cp -rf /etc/choros-calamares/. /etc/calamares/ && exec /usr/bin/calamares "$@"' _ "$@"
+sudo cp -rf /etc/choros-calamares/. /etc/calamares/ 2>/dev/null || true
+exec pkexec /usr/bin/calamares "$@"

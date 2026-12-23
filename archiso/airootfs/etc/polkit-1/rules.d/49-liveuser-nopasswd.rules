@@ -1,0 +1,6 @@
+/* Allow liveuser to launch Calamares and system tools without password in Live ISO */
+polkit.addRule(function(action, subject) {
+    if (subject.user == "liveuser") {
+        return polkit.Result.YES;
+    }
+});

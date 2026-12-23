@@ -7,7 +7,30 @@ license=('MIT')
 depends=('bash')
 
 package() {
-  install -dm755 "${pkgdir}/usr/local/bin" "${pkgdir}/etc/choros" "${pkgdir}/etc/skel/.config/alacritty" "${pkgdir}/usr/share/applications" "${pkgdir}/etc/xdg/autostart"
+  install -dm755 "${pkgdir}/usr/local/bin" "${pkgdir}/etc/choros" "${pkgdir}/etc/skel/.config/alacritty" "${pkgdir}/etc/skel/.config/autostart" "${pkgdir}/usr/share/applications" "${pkgdir}/etc/xdg/autostart"
+
+  # One-shot KDE Plasma 6 wallpaper & dark theme applier (works in both Live ISO and installed OS)
+  cat > "${pkgdir}/usr/local/bin/choros-apply-kde-wallpaper" <<'KDEWP'
+#!/usr/bin/env bash
+sleep 2
+if command -v plasma-apply-lookandfeel >/dev/null 2>&1; then
+  plasma-apply-lookandfeel -a org.kde.breezedark.desktop >/dev/null 2>&1 || true
+fi
+if command -v plasma-apply-wallpaperimage >/dev/null 2>&1 && [ -f /usr/share/backgrounds/choros/default.jpg ]; then
+  plasma-apply-wallpaperimage /usr/share/backgrounds/choros/default.jpg >/dev/null 2>&1 || true
+fi
+rm -f "${HOME}/.config/autostart/choros-kde-wallpaper.desktop"
+KDEWP
+  chmod +x "${pkgdir}/usr/local/bin/choros-apply-kde-wallpaper"
+
+  cat > "${pkgdir}/etc/skel/.config/autostart/choros-kde-wallpaper.desktop" <<'KDEWPD'
+[Desktop Entry]
+Type=Application
+Name=Apply ChorOS Dark Wallpaper
+Exec=/usr/local/bin/choros-apply-kde-wallpaper
+OnlyShowIn=KDE;
+X-KDE-Autostart-Phase=2
+KDEWPD
 
   # Non-intrusive GitHub release update notifier (checks on login, never forces updates)
   cat > "${pkgdir}/usr/local/bin/choros-update-checker" <<'UPD'
