@@ -23,16 +23,20 @@ fi
 OVMF_CODE="/usr/share/edk2/x64/OVMF_CODE.4m.fd"
 [ -f "${OVMF_CODE}" ] || OVMF_CODE="/usr/share/edk2-ovmf/x64/OVMF_CODE.fd"
 
-echo "==> Booting ${ISO_FILE} in QEMU/KVM (UEFI)..."
+KVM_FLAG=""
+if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+  KVM_FLAG="-enable-kvm -cpu host"
+fi
+
+echo "==> Booting ${ISO_FILE} in QEMU (UEFI)..."
 qemu-system-x86_64 \
-  -enable-kvm \
+  ${KVM_FLAG} \
   -m 4096 \
   -smp 4 \
-  -cpu host \
   -bios "${OVMF_CODE}" \
   -cdrom "${ISO_FILE}" \
   -drive file="${DISK_IMG}",format=qcow2,if=virtio \
   -vga virtio \
-  -display gtk,gl=on \
+  -display gtk \
   -net nic,model=virtio \
   -net user
