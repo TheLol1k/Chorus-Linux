@@ -2,8 +2,8 @@
 Type=Application
 Version=1.0
 Name=Установить ChorOS
-GenericName=Установщик Linux Chorus
-Comment=Установить ChorOS (Linux Chorus) на компьютер
+GenericName=Установщик Chorus Linux
+Comment=Установить ChorOS (Chorus Linux) на компьютер
 Exec=/usr/local/bin/choros-launch-installer
 Icon=/usr/share/pixmaps/choros-logo.svg
 Terminal=false

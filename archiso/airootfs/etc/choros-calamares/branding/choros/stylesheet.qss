@@ -1,4 +1,4 @@
-/* ChorOS (Linux Chorus) Custom Calamares Theme */
+/* ChorOS (Chorus Linux) Custom Calamares Theme */
 
 QWidget {
     background-color: #131826;

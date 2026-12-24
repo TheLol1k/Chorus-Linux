@@ -37,7 +37,7 @@ fi
 rm -rf "${WORK_DIR}"
 mkdir -p "${OUT_DIR}"
 
-echo "==> Building ChorOS (Linux Chorus) Live ISO..."
+echo "==> Building ChorOS (Chorus Linux) Live ISO..."
 mkarchiso -v -w "${WORK_DIR}" -o "${OUT_DIR}" "${ARCHISO_DIR}"
 
 echo "==> Done! ISO image(s) in ${OUT_DIR}:"

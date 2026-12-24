@@ -7,17 +7,17 @@ windowSize: 1020px,650px
 windowPlacement: center
 
 strings:
-    productName:         "ChorOS (Linux Chorus)"
+    productName:         "ChorOS (Chorus Linux)"
     shortProductName:    "ChorOS"
     version:             "2026 Rolling"
     shortVersion:        "2026"
-    versionedName:       "ChorOS (Linux Chorus) 2026"
+    versionedName:       "ChorOS (Chorus Linux) 2026"
     shortVersionedName:  "ChorOS 2026"
     bootloaderEntryName: "ChorOS"
-    productUrl:          "https://github.com/TheLol1k/Linux-Chorus"
-    supportUrl:          "https://github.com/TheLol1k/Linux-Chorus/issues"
-    knownIssuesUrl:      "https://github.com/TheLol1k/Linux-Chorus/issues"
-    releaseNotesUrl:     "https://github.com/TheLol1k/Linux-Chorus/releases"
+    productUrl:          "https://github.com/TheLol1k/Chorus-Linux"
+    supportUrl:          "https://github.com/TheLol1k/Chorus-Linux/issues"
+    knownIssuesUrl:      "https://github.com/TheLol1k/Chorus-Linux/issues"
+    releaseNotesUrl:     "https://github.com/TheLol1k/Chorus-Linux/releases"
 
 images:
     productLogo:         "choros-logo.svg"

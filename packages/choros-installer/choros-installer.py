@@ -39,7 +39,7 @@ KEYBOARDS = [
 
 TRANSLATIONS = {
     "ru": {
-        "win_title": "Установщик ChorOS (Linux Chorus)",
+        "win_title": "Установщик ChorOS (Chorus Linux)",
         "choose_lang_title": "Выберите язык ChorOS",
         "choose_lang_sub": "На этом языке запустится установщик и настроится система",
         "continue": "Продолжить →",
@@ -50,7 +50,7 @@ TRANSLATIONS = {
         "install_now": "Установить ChorOS →",
         "installing": "Установка...",
         "reboot": "Перезагрузить",
-        "welcome_h": "Добро пожаловать в ChorOS (Linux Chorus)",
+        "welcome_h": "Добро пожаловать в ChorOS (Chorus Linux)",
         "welcome_s": "Быстрый дистрибутив на базе Arch + CachyOS с красивым загрузчиком Limine и выбором окружения.",
         "lang_sec": "ЯЗЫК УСТАНОВЩИКА И СИСТЕМЫ",
         "kb_sec": "РАСКЛАДКА КЛАВИАТУРЫ (ПЕРЕКЛЮЧЕНИЕ: ALT + SHIFT)",
@@ -78,15 +78,15 @@ TRANSLATIONS = {
         "user_s": "Создайте пользователя с правами администратора (wheel).",
         "sum_h": "Сводка перед установкой",
         "sum_s": "Проверьте параметры — после нажатия «Установить ChorOS» начнётся разметка диска.",
-        "inst_h": "Установка ChorOS (Linux Chorus)",
+        "inst_h": "Установка ChorOS (Chorus Linux)",
         "inst_s": "Быстрый. Стильный. Твой. Настраиваем систему, ядро, окружение и красивый Limine...",
         "confirm_t": "Подтверждение установки",
-        "confirm_b": "Начать установку ChorOS (Linux Chorus)? Выбранный диск/раздел будет отформатирован.",
+        "confirm_b": "Начать установку ChorOS (Chorus Linux)? Выбранный диск/раздел будет отформатирован.",
         "done_t": "ChorOS установлен!",
         "done_b": "ChorOS успешно установлен! Можно перезагружать компьютер.",
     },
     "en": {
-        "win_title": "ChorOS (Linux Chorus) Installer",
+        "win_title": "ChorOS (Chorus Linux) Installer",
         "choose_lang_title": "Choose ChorOS Language",
         "choose_lang_sub": "The installer and your installed system will use this language",
         "continue": "Continue →",
@@ -97,7 +97,7 @@ TRANSLATIONS = {
         "install_now": "Install ChorOS →",
         "installing": "Installing...",
         "reboot": "Reboot Now",
-        "welcome_h": "Welcome to ChorOS (Linux Chorus)",
+        "welcome_h": "Welcome to ChorOS (Chorus Linux)",
         "welcome_s": "Fast Arch + CachyOS based Linux distribution with themed Limine bootloader and custom installer.",
         "lang_sec": "INSTALLER & SYSTEM LANGUAGE",
         "kb_sec": "KEYBOARD LAYOUT (SWITCH: ALT + SHIFT)",
@@ -125,15 +125,15 @@ TRANSLATIONS = {
         "user_s": "Create your administrator user account (wheel).",
         "sum_h": "Installation Summary",
         "sum_s": "Review your choices before formatting and installing ChorOS.",
-        "inst_h": "Installing ChorOS (Linux Chorus)",
+        "inst_h": "Installing ChorOS (Chorus Linux)",
         "inst_s": "Fast. Stylish. Yours. Configuring kernel, desktop, browser, and Limine...",
         "confirm_t": "Confirm Installation",
-        "confirm_b": "Start installing ChorOS (Linux Chorus)? The selected disk/partition will be formatted.",
+        "confirm_b": "Start installing ChorOS (Chorus Linux)? The selected disk/partition will be formatted.",
         "done_t": "ChorOS Installed!",
         "done_b": "ChorOS has been installed successfully! You can reboot now.",
     },
     "uk": {
-        "win_title": "Встановлювач ChorOS (Linux Chorus)",
+        "win_title": "Встановлювач ChorOS (Chorus Linux)",
         "choose_lang_title": "Оберіть мову ChorOS",
         "choose_lang_sub": "Цією мовою запуститься встановлювач і налаштується система",
         "continue": "Продовжити →",
@@ -144,7 +144,7 @@ TRANSLATIONS = {
         "install_now": "Встановити ChorOS →",
         "installing": "Встановлення...",
         "reboot": "Перезавантажити",
-        "welcome_h": "Вітаємо у ChorOS (Linux Chorus)",
+        "welcome_h": "Вітаємо у ChorOS (Chorus Linux)",
         "welcome_s": "Швидкий дистрибутив на базі Arch + CachyOS з красивим завантажувачем Limine.",
         "lang_sec": "МОВА ВСТАНОВЛЮВАЧА ТА СИСТЕМИ",
         "kb_sec": "РОЗКЛАДКА КЛАВІАТУРИ (ПЕРЕМИКАННЯ: ALT + SHIFT)",
@@ -172,7 +172,7 @@ TRANSLATIONS = {
         "user_s": "Створіть користувача з правами адміністратора (wheel).",
         "sum_h": "Підсумок перед встановленням",
         "sum_s": "Перевірте параметри перед форматуванням диска.",
-        "inst_h": "Встановлення ChorOS (Linux Chorus)",
+        "inst_h": "Встановлення ChorOS (Chorus Linux)",
         "inst_s": "Налаштовуємо систему, ядро, оточення та Limine...",
         "confirm_t": "Підтвердження",
         "confirm_b": "Почати встановлення ChorOS? Обраний диск/розділ буде відформатовано.",
@@ -180,7 +180,7 @@ TRANSLATIONS = {
         "done_b": "ChorOS успішно встановлено! Можна перезавантажувати ПК.",
     },
     "de": {
-        "win_title": "ChorOS (Linux Chorus) Installer",
+        "win_title": "ChorOS (Chorus Linux) Installer",
         "choose_lang_title": "Sprache für ChorOS wählen",
         "choose_lang_sub": "Der Installer und das System verwenden diese Sprache",
         "continue": "Weiter →",
@@ -191,7 +191,7 @@ TRANSLATIONS = {
         "install_now": "ChorOS installieren →",
         "installing": "Installiere...",
         "reboot": "Neu starten",
-        "welcome_h": "Willkommen bei ChorOS (Linux Chorus)",
+        "welcome_h": "Willkommen bei ChorOS (Chorus Linux)",
         "welcome_s": "Schnelle Arch + CachyOS Distribution mit Limine-Bootloader.",
         "lang_sec": "INSTALLER- & SYSTEMSPRACHE",
         "kb_sec": "TASTATURLAYOUT (WECHSEL: ALT + SHIFT)",
@@ -227,7 +227,7 @@ TRANSLATIONS = {
         "done_b": "ChorOS wurde erfolgreich installiert!",
     },
     "fr": {
-        "win_title": "Installateur ChorOS (Linux Chorus)",
+        "win_title": "Installateur ChorOS (Chorus Linux)",
         "choose_lang_title": "Choisir la langue de ChorOS",
         "choose_lang_sub": "L'installateur et le système utiliseront cette langue",
         "continue": "Continuer →",
@@ -238,7 +238,7 @@ TRANSLATIONS = {
         "install_now": "Installer ChorOS →",
         "installing": "Installation...",
         "reboot": "Redémarrer",
-        "welcome_h": "Bienvenue sur ChorOS (Linux Chorus)",
+        "welcome_h": "Bienvenue sur ChorOS (Chorus Linux)",
         "welcome_s": "Distribution rapide basée sur Arch + CachyOS avec Limine.",
         "lang_sec": "LANGUE DE L'INSTALLATEUR ET DU SYSTÈME",
         "kb_sec": "CLAVIER (CHANGEMENT : ALT + SHIFT)",
@@ -274,7 +274,7 @@ TRANSLATIONS = {
         "done_b": "ChorOS est installé ! Vous pouvez redémarrer.",
     },
     "es": {
-        "win_title": "Instalador de ChorOS (Linux Chorus)",
+        "win_title": "Instalador de ChorOS (Chorus Linux)",
         "choose_lang_title": "Elige el idioma de ChorOS",
         "choose_lang_sub": "El instalador y el sistema usarán este idioma",
         "continue": "Continuar →",
@@ -285,7 +285,7 @@ TRANSLATIONS = {
         "install_now": "Instalar ChorOS →",
         "installing": "Instalando...",
         "reboot": "Reiniciar",
-        "welcome_h": "Bienvenido a ChorOS (Linux Chorus)",
+        "welcome_h": "Bienvenido a ChorOS (Chorus Linux)",
         "welcome_s": "Distribución rápida basada en Arch + CachyOS con Limine.",
         "lang_sec": "IDIOMA DEL INSTALADOR Y DEL SISTEMA",
         "kb_sec": "TECLADO (CAMBIO: ALT + SHIFT)",
@@ -321,7 +321,7 @@ TRANSLATIONS = {
         "done_b": "¡ChorOS se instaló correctamente! Ya puedes reiniciar.",
     },
     "pl": {
-        "win_title": "Instalator ChorOS (Linux Chorus)",
+        "win_title": "Instalator ChorOS (Chorus Linux)",
         "choose_lang_title": "Wybierz język ChorOS",
         "choose_lang_sub": "Instalator i system będą używać tego języka",
         "continue": "Dalej →",
@@ -332,7 +332,7 @@ TRANSLATIONS = {
         "install_now": "Zainstaluj ChorOS →",
         "installing": "Instalowanie...",
         "reboot": "Uruchom ponownie",
-        "welcome_h": "Witamy w ChorOS (Linux Chorus)",
+        "welcome_h": "Witamy w ChorOS (Chorus Linux)",
         "welcome_s": "Szybka dystrybucja Arch + CachyOS z bootloaderem Limine.",
         "lang_sec": "JĘZYK INSTALATORA I SYSTEMU",
         "kb_sec": "UKŁAD KLAWIATURY (ZMIANA: ALT + SHIFT)",
@@ -368,7 +368,7 @@ TRANSLATIONS = {
         "done_b": "ChorOS został pomyślnie zainstalowany!",
     },
     "tr": {
-        "win_title": "ChorOS (Linux Chorus) Kurulumu",
+        "win_title": "ChorOS (Chorus Linux) Kurulumu",
         "choose_lang_title": "ChorOS Dilini Seçin",
         "choose_lang_sub": "Kurulum ve sistem bu dili kullanacaktır",
         "continue": "Devam Et →",
@@ -379,7 +379,7 @@ TRANSLATIONS = {
         "install_now": "ChorOS Kur →",
         "installing": "Kuruluyor...",
         "reboot": "Yeniden Başlat",
-        "welcome_h": "ChorOS'a Hoş Geldiniz (Linux Chorus)",
+        "welcome_h": "ChorOS'a Hoş Geldiniz (Chorus Linux)",
         "welcome_s": "Limine önyükleyicili hızlı Arch + CachyOS tabanlı dağıtım.",
         "lang_sec": "KURULUM VE SİSTEM DİLİ",
         "kb_sec": "KLAVYE DÜZENİ (DEĞİŞTİRME: ALT + SHIFT)",
@@ -596,7 +596,7 @@ class LanguagePickerDialog(QDialog):
         super().__init__()
         self.selected_lang = "ru"
         self.launch_installer = True
-        self.setWindowTitle("ChorOS (Linux Chorus)")
+        self.setWindowTitle("ChorOS (Chorus Linux)")
         self.setFixedSize(560, 440)
         logo_path = ASSETS_DIR / "choros-logo.svg"
         if logo_path.exists():
@@ -869,7 +869,7 @@ class ChorosInstaller(QMainWindow):
         btxt = QVBoxLayout()
         btxt.setSpacing(0)
         btxt.addWidget(QLabel("ChorOS", objectName="brandTitle"))
-        btxt.addWidget(QLabel("Linux Chorus · 2026", objectName="brandSub"))
+        btxt.addWidget(QLabel("Chorus Linux · 2026", objectName="brandSub"))
         brand_row.addLayout(btxt)
         brand_row.addStretch()
         sb_lay.addLayout(brand_row)
@@ -891,7 +891,7 @@ class ChorosInstaller(QMainWindow):
         self.sb_lang.currentIndexChanged.connect(self.on_sidebar_lang_changed)
         sb_lay.addWidget(self.sb_lang)
         sb_lay.addSpacing(6)
-        sb_lay.addWidget(QLabel("Kernel: Linux Chorus\nBoot: Limine · AUR: yay", objectName="brandSub"))
+        sb_lay.addWidget(QLabel("Kernel: Chorus Linux\nBoot: Limine · AUR: yay", objectName="brandSub"))
         outer.addWidget(sidebar)
 
         # Right column

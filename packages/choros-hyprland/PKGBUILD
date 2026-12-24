@@ -1,7 +1,7 @@
 pkgname=choros-hyprland
 pkgver=1.0.0
 pkgrel=1
-pkgdesc="ChorOS (Linux Chorus) default Hyprland + Noctalia Shell configuration"
+pkgdesc="ChorOS (Chorus Linux) default Hyprland + Noctalia Shell configuration"
 arch=('any')
 license=('MIT')
 depends=('hyprland' 'xdg-desktop-portal-hyprland' 'polkit-kde-agent' 'swaybg' 'grim' 'slurp' 'wl-clipboard')
@@ -12,7 +12,7 @@ package() {
 
   cat > "${pkgdir}/etc/skel/.config/hypr/hyprland.conf" <<'EOF'
 # ==============================================================================
-# ChorOS (Linux Chorus) — Hyprland + Noctalia Shell Default Configuration
+# ChorOS (Chorus Linux) — Hyprland + Noctalia Shell Default Configuration
 # ==============================================================================
 
 monitor=,preferred,auto,1

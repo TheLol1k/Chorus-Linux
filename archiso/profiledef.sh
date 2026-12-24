@@ -3,8 +3,8 @@
 
 iso_name="choros"
 iso_label="CHOROS_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"
-iso_publisher="ChorOS (Linux Chorus) <https://github.com/TheLol1k>"
-iso_application="ChorOS (Linux Chorus) Live/Install ISO"
+iso_publisher="ChorOS (Chorus Linux) <https://github.com/TheLol1k>"
+iso_application="ChorOS (Chorus Linux) Live/Install ISO"
 iso_version="$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y.%m.%d)"
 install_dir="choros"
 buildmodes=('iso')

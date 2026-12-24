@@ -1,7 +1,7 @@
 pkgname=choros-settings
 pkgver=1.0.0
 pkgrel=1
-pkgdesc="ChorOS (Linux Chorus) post-install defaults, DE theming, default browser and CachyOS CPU repo optimizer"
+pkgdesc="ChorOS (Chorus Linux) post-install defaults, DE theming, default browser and CachyOS CPU repo optimizer"
 arch=('any')
 license=('MIT')
 depends=('bash')
@@ -63,7 +63,7 @@ set -euo pipefail
 # Wait briefly for network connection after login
 sleep 12
 
-REPO="TheLol1k/Linux-Chorus"
+REPO="TheLol1k/Chorus-Linux"
 LOCAL_VER="v1.0.0"
 [ -f /etc/choros/version ] && LOCAL_VER="$(tr -d '[:space:]' < /etc/choros/version)"
 
@@ -85,7 +85,7 @@ if not tag or tag.lstrip('v') == local_ver:
     sys.exit(0)
 
 name = (data.get("name") or f"ChorOS {tag}").strip()
-url = (data.get("html_url") or f"https://github.com/TheLol1k/Linux-Chorus/releases").strip()
+url = (data.get("html_url") or f"https://github.com/TheLol1k/Chorus-Linux/releases").strip()
 body = (data.get("body") or "Описание изменений доступно на странице релиза.").strip()
 short = " ".join(body.splitlines()[:3]).strip()
 if len(short) > 220:
@@ -155,7 +155,7 @@ for arg in "$@"; do
 done
 
 echo "=================================================="
-echo "  ChorOS (Linux Chorus) — Обновление системы"
+echo "  ChorOS (Chorus Linux) — Обновление системы"
 echo "=================================================="
 echo "Личные файлы и настройки не затрагиваются."
 echo ""
@@ -183,7 +183,7 @@ CUPD
 Type=Application
 Name=Обновить ChorOS
 GenericName=Обновление системы
-Comment=Обновить ChorOS (Linux Chorus), драйверы и приложения без переустановки
+Comment=Обновить ChorOS (Chorus Linux), драйверы и приложения без переустановки
 Exec=alacritty -e /usr/local/bin/choros-update --pause
 Icon=choros-logo
 Terminal=false
@@ -277,7 +277,7 @@ if grep -qE 'avx2.*bmi2.*fma|fma.*avx2.*bmi2' /proc/cpuinfo; then
 fi
 
 # 2. Switch [choros] repo from Live ISO local path to online GitHub Releases OTA repo & polish pacman.conf
-sed -i 's|^Server = file:///opt/choros-repo|Server = https://github.com/TheLol1k/Linux-Chorus/releases/download/repo|' /etc/pacman.conf || true
+sed -i 's|^Server = file:///opt/choros-repo|Server = https://github.com/TheLol1k/Chorus-Linux/releases/download/repo|' /etc/pacman.conf || true
 sed -i 's/^#Color/Color/' /etc/pacman.conf || true
 sed -i 's/^#ParallelDownloads.*/ParallelDownloads = 10/' /etc/pacman.conf || true
 

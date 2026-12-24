@@ -1,6 +1,6 @@
 <div align="center">
   <img src="assets/choros-logo.svg" alt="ChorOS Logo" width="110" height="110" />
-  <h1>ChorOS · Linux Chorus</h1>
+  <h1>ChorOS · Chorus Linux</h1>
   <p><b>A fast, modern Linux distribution based on Arch Linux + CachyOS with a custom PyQt6 installer and themed Limine bootloader.</b></p>
 
   <p>
@@ -8,9 +8,9 @@
   </p>
 
   <p>
-    <a href="https://github.com/TheLol1k/Linux-Chorus/releases/latest"><img src="https://img.shields.io/badge/Download-v1.1.0_ISO-00c9b7?style=for-the-badge&logo=github&logoColor=ffffff" alt="Download v1.1.0 ISO" /></a>
+    <a href="https://github.com/TheLol1k/Chorus-Linux/releases/latest"><img src="https://img.shields.io/badge/Download-v1.1.0_ISO-00c9b7?style=for-the-badge&logo=github&logoColor=ffffff" alt="Download v1.1.0 ISO" /></a>
     <img src="https://img.shields.io/badge/Arch_Linux-Base-0d111c?style=for-the-badge&logo=archlinux&logoColor=00f5d4" alt="Arch Linux" />
-    <img src="https://img.shields.io/badge/Kernel-Linux_Chorus-0d111c?style=for-the-badge&logo=linux&logoColor=2ea8ff" alt="Linux Chorus Kernel" />
+    <img src="https://img.shields.io/badge/Kernel-Chorus_Linux-0d111c?style=for-the-badge&logo=linux&logoColor=2ea8ff" alt="Chorus Linux Kernel" />
     <img src="https://img.shields.io/badge/Bootloader-Limine-0d111c?style=for-the-badge&logoColor=8a5cff" alt="Limine" />
     <img src="https://img.shields.io/badge/Installer-ChorOS_PyQt6-0d111c?style=for-the-badge&logoColor=38bdf8" alt="ChorOS Installer" />
     <img src="https://img.shields.io/badge/AUR-yay_ready-0d111c?style=for-the-badge&logoColor=00f5d4" alt="yay" />
@@ -90,7 +90,7 @@ All 5 official wallpapers are installed in `/usr/share/backgrounds/choros/` (**C
 ## Project Structure
 
 ```text
-Linux-Chorus/
+Chorus-Linux/
 ├── archiso/     # Live ISO profile (KDE Plasma + linux-cachyos + ChorOS Installer)
 ├── packages/    # ChorOS PKGBUILDs (branding, wallpapers, limine, hyprland, settings, installer, astra)
 ├── assets/      # Logo, 5 wallpapers, and browser homepage screenshots
@@ -102,5 +102,5 @@ Linux-Chorus/
 
 ## Authors
 
-* **[TheLol1k](https://github.com/TheLol1k)** — creator of ChorOS (Linux Chorus) and Astra Browser
+* **[TheLol1k](https://github.com/TheLol1k)** — creator of ChorOS (Chorus Linux) and Astra Browser
 * **[BellienSystem](https://github.com/BellienSystem)** — co-author and creator of Floria Browser

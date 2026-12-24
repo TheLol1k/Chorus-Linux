@@ -25,7 +25,7 @@ Presentation {
                     anchors.horizontalCenter: parent.horizontalCenter
                 }
                 Text {
-                    text: "ChorOS (Linux Chorus)"
+                    text: "ChorOS (Chorus Linux)"
                     color: "#00f5d4"
                     font.pixelSize: 28
                     font.bold: true

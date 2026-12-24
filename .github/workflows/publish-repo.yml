@@ -42,7 +42,7 @@ jobs:
         with:
           tag_name: repo
           name: "ChorOS Pacman Repository (rolling)"
-          body: "Автоматически собранный pacman-репозиторий ChorOS (Linux Chorus). Используется командой `pacman -Syu` и `choros-update`."
+          body: "Автоматически собранный pacman-репозиторий ChorOS (Chorus Linux). Используется командой `pacman -Syu` и `choros-update`."
           prerelease: true
           files: |
             repo/*.pkg.tar.zst

@@ -1,7 +1,7 @@
 pkgname=choros-wallpapers
 pkgver=1.0.0
 pkgrel=1
-pkgdesc="Official wallpaper collection for ChorOS (Linux Chorus)"
+pkgdesc="Official wallpaper collection for ChorOS (Chorus Linux)"
 arch=('any')
 license=('MIT')
 

@@ -1,6 +1,6 @@
 <div align="center">
   <img src="assets/choros-logo.svg" alt="ChorOS Logo" width="110" height="110" />
-  <h1>ChorOS · Linux Chorus</h1>
+  <h1>ChorOS · Chorus Linux</h1>
   <p><b>Быстрый и стильный Linux-дистрибутив на базе Arch Linux + CachyOS с собственным установщиком на PyQt6 и красивым загрузчиком Limine.</b></p>
 
   <p>
@@ -8,9 +8,9 @@
   </p>
 
   <p>
-    <a href="https://github.com/TheLol1k/Linux-Chorus/releases/latest"><img src="https://img.shields.io/badge/Скачать-v1.1.0_ISO-00c9b7?style=for-the-badge&logo=github&logoColor=ffffff" alt="Скачать v1.1.0 ISO" /></a>
+    <a href="https://github.com/TheLol1k/Chorus-Linux/releases/latest"><img src="https://img.shields.io/badge/Скачать-v1.1.0_ISO-00c9b7?style=for-the-badge&logo=github&logoColor=ffffff" alt="Скачать v1.1.0 ISO" /></a>
     <img src="https://img.shields.io/badge/Arch_Linux-Base-0d111c?style=for-the-badge&logo=archlinux&logoColor=00f5d4" alt="Arch Linux" />
-    <img src="https://img.shields.io/badge/Kernel-Linux_Chorus-0d111c?style=for-the-badge&logo=linux&logoColor=2ea8ff" alt="Linux Chorus Kernel" />
+    <img src="https://img.shields.io/badge/Kernel-Chorus_Linux-0d111c?style=for-the-badge&logo=linux&logoColor=2ea8ff" alt="Chorus Linux Kernel" />
     <img src="https://img.shields.io/badge/Bootloader-Limine-0d111c?style=for-the-badge&logoColor=8a5cff" alt="Limine" />
     <img src="https://img.shields.io/badge/Installer-ChorOS_PyQt6-0d111c?style=for-the-badge&logoColor=38bdf8" alt="ChorOS Installer" />
     <img src="https://img.shields.io/badge/AUR-yay_ready-0d111c?style=for-the-badge&logoColor=00f5d4" alt="yay" />
@@ -36,7 +36,7 @@
 * **Красивый загрузчик Limine:** фирменное оформление ChorOS, поддержка снапшотов Btrfs и автоматический **dual-boot с Windows 11** (`efi_chainload`).
 * **Собственный Live ISO (от 2 ГБ ОЗУ):** сверхлёгкая Live-сессия на **Xfce4** (~320 МБ ОЗУ, без лагов даже на слабых ПК), нативный тёмный установщик **ChorOS (PyQt6)** со шрифтом `Inter`, 8 языками, выбором раскладок (`Alt+Shift`), превью браузеров и безопасным **dual-boot с Windows 11**.
 * **Драйверы под любое железо:** выбор видеодрайвера в установщике (**NVIDIA** `nvidia-open-dkms` с автонастройкой `nvidia_drm.modeset=1` для Wayland, **AMD** `vulkan-radeon`, **Intel / VM**) + микрокод, Wi-Fi, Bluetooth, PipeWire, NTFS/exFAT/Btrfs.
-* **Обновления «по воздуху» без переустановки:** при каждом запуске система проверяет новый релиз в `TheLol1k/Linux-Chorus`, показывает список изменений и предлагает кнопку **«Обновить сейчас»** (`choros-update` через онлайн-репозиторий GitHub Releases) — без принуждения и без сброса данных.
+* **Обновления «по воздуху» без переустановки:** при каждом запуске система проверяет новый релиз в `TheLol1k/Chorus-Linux`, показывает список изменений и предлагает кнопку **«Обновить сейчас»** (`choros-update` через онлайн-репозиторий GitHub Releases) — без принуждения и без сброса данных.
 
 ---
 
@@ -89,7 +89,7 @@
 ## Структура проекта
 
 ```text
-Linux-Chorus/
+Chorus-Linux/
 ├── archiso/     # Профиль Live ISO (KDE Plasma + linux-cachyos + Calamares)
 ├── packages/    # PKGBUILD-ы ChorOS (branding, wallpapers, limine, hyprland, settings, astra)
 ├── assets/      # Логотип, 5 обоев и скриншоты главных страниц браузеров
@@ -101,5 +101,5 @@ Linux-Chorus/
 
 ## Авторы
 
-* **[TheLol1k](https://github.com/TheLol1k)** — создатель ChorOS (Linux Chorus) и Astra Browser
-* **[BellienSystem](https://github.com/BellienSystem)** — создатель ChorOS (Linux Chorus) и Floria Browser
+* **[TheLol1k](https://github.com/TheLol1k)** — создатель ChorOS (Chorus Linux) и Astra Browser
+* **[BellienSystem](https://github.com/BellienSystem)** — создатель ChorOS (Chorus Linux) и Floria Browser

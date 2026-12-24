@@ -1,7 +1,7 @@
 pkgname=choros-branding
 pkgver=1.1.0
 pkgrel=1
-pkgdesc="ChorOS (Linux Chorus) OS identity, logos, fastfetch config and pacman hook"
+pkgdesc="ChorOS (Chorus Linux) OS identity, logos, fastfetch config and pacman hook"
 arch=('any')
 license=('MIT')
 depends=('bash')
@@ -14,8 +14,8 @@ package() {
   install -dm755 "${pkgdir}/usr/share/choros" "${pkgdir}/etc/choros"
   echo "v${pkgver}" > "${pkgdir}/etc/choros/version"
   cat > "${pkgdir}/usr/share/choros/os-release" <<'EOF'
-NAME="Linux Chorus"
-PRETTY_NAME="ChorOS (Linux Chorus)"
+NAME="Chorus Linux"
+PRETTY_NAME="ChorOS (Chorus Linux)"
 ID=choros
 ID_LIKE=arch
 BUILD_ID=rolling
@@ -38,7 +38,7 @@ Target = filesystem
 Target = choros-branding
 
 [Action]
-Description = Applying ChorOS (Linux Chorus) os-release branding...
+Description = Applying ChorOS (Chorus Linux) os-release branding...
 When = PostTransaction
 Exec = /usr/bin/install -Dm644 /usr/share/choros/os-release /usr/lib/os-release
 EOF
@@ -104,7 +104,7 @@ ASCII
   "modules": [
     "title",
     "separator",
-    { "type": "os", "key": "OS", "format": "ChorOS (Linux Chorus) {12}" },
+    { "type": "os", "key": "OS", "format": "ChorOS (Chorus Linux) {12}" },
     { "type": "command", "key": "Kernel", "text": "uname -r | sed 's/cachyos/chorus/g'" },
     "uptime",
     "packages",
