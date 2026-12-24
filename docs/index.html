@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChorOS · Chorus Linux</title>
+  <meta name="description" content="ChorOS (Chorus Linux) — дистрибутив на базе Arch Linux и CachyOS с собственным установщиком, загрузчиком Limine и монохромной эстетикой." />
+  <link rel="icon" type="image/svg+xml" href="assets/choros-logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Flowing ChorOS logo wave ribbons -->
+  <div class="wave-bg" aria-hidden="true">
+    <svg class="wave-svg" viewBox="0 0 1440 720" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="cw1" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#00f5d4" stop-opacity="0"/>
+          <stop offset="28%" stop-color="#00f5d4" stop-opacity="0.55"/>
+          <stop offset="65%" stop-color="#2ea8ff" stop-opacity="0.4"/>
+          <stop offset="100%" stop-color="#8a5cff" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="cw2" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#00f5d4" stop-opacity="0"/>
+          <stop offset="40%" stop-color="#2ea8ff" stop-opacity="0.35"/>
+          <stop offset="78%" stop-color="#8a5cff" stop-opacity="0.6"/>
+          <stop offset="100%" stop-color="#8a5cff" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <path d="M-80,170 C240,30 580,270 960,120 C1180,35 1320,90 1520,20" stroke="url(#cw1)" stroke-width="2.2" fill="none"/>
+      <path d="M-80,210 C280,85 600,300 980,155 C1200,75 1340,125 1520,60" stroke="url(#cw1)" stroke-width="1" fill="none" opacity="0.55"/>
+      <path d="M-80,600 C320,450 660,680 1060,515 C1260,435 1370,485 1520,410" stroke="url(#cw2)" stroke-width="2.2" fill="none"/>
+      <path d="M-80,635 C340,500 680,710 1080,550 C1280,475 1390,520 1520,450" stroke="url(#cw2)" stroke-width="1" fill="none" opacity="0.55"/>
+    </svg>
+  </div>
+
+  <!-- Minimalist Sticky Header -->
+  <header class="header">
+    <div class="wrap header-inner">
+      <a href="#" class="logo-link">
+        <img src="assets/choros-logo.svg" alt="ChorOS" width="26" height="26" />
+        <span class="logo-name">ChorOS</span>
+        <span class="logo-sep">/</span>
+        <span class="logo-sub">Chorus Linux</span>
+      </a>
+
+      <nav class="nav">
+        <a href="#desktops" data-i18n="nav_desktops">Окружения</a>
+        <a href="#browsers" data-i18n="nav_browsers">Браузеры</a>
+        <a href="#wallpapers" data-i18n="nav_wallpapers">Обои</a>
+        <a href="#specs" data-i18n="nav_specs">Система</a>
+        <a href="#authors" data-i18n="nav_authors">Авторы</a>
+      </nav>
+
+      <div class="header-right">
+        <div id="lang-switch" class="lang-switch" role="group" aria-label="Language">
+          <div class="lang-slider" id="lang-slider"></div>
+          <button type="button" class="lang-opt active" data-lang="ru">RU</button>
+          <button type="button" class="lang-opt" data-lang="en">EN</button>
+        </div>
+        <a id="nav-dl" href="https://github.com/TheLol1k/Chorus-Linux/releases/latest" target="_blank" rel="noopener" class="solid-btn btn-sm" data-i18n="nav_download">Скачать ISO</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero wrap">
+      <div class="hero-top reveal">
+        <a href="https://github.com/TheLol1k/Chorus-Linux/releases/latest" target="_blank" rel="noopener" class="release-tag">
+          <span class="status-dot"></span>
+          <span id="release-ver">v1.1.0</span>
+          <span class="tag-divider">·</span>
+          <span>Arch Linux + CachyOS</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17L17 7M7 7h10v10"/></svg>
+        </a>
+
+        <h1 class="hero-h1" data-i18n="hero_h1">
+          Arch Linux без возни<br />с конфигами.
+        </h1>
+
+        <p class="hero-p" data-i18n="hero_p">
+          ChorOS (Chorus Linux) объединяет скорость CachyOS, собственный установщик на PyQt6, загрузчик Limine и чистую монохромную среду для повседневной работы и игр.
+        </p>
+
+        <div class="hero-actions">
+          <a id="hero-dl-btn" href="https://github.com/TheLol1k/Chorus-Linux/releases/latest" target="_blank" rel="noopener" class="solid-btn btn-lg">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span data-i18n="btn_download">Скачать Live ISO</span>
+            <span id="hero-dl-meta" class="dl-meta">1.76 GB</span>
+          </a>
+          <a href="https://github.com/TheLol1k/Chorus-Linux" target="_blank" rel="noopener" class="outline-btn btn-lg">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
+            <span>Chorus-Linux</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Hero Visual: Wallpaper + Live Alacritty Terminal -->
+      <div class="hero-stage reveal delay-1">
+        <div class="stage-shell">
+          <img src="assets/wallpapers/choros-waves.jpg" alt="ChorOS Waves" class="stage-bg zoomable" />
+          <div class="term-overlay">
+            <div class="term-bar">
+              <span class="t-dot"></span><span class="t-dot"></span><span class="t-dot"></span>
+              <span class="term-title">alacritty — fastfetch</span>
+            </div>
+            <div class="term-body ff-real">
+              <pre class="ff-ascii" aria-hidden="true">                     <span class="fc1">.:-===-:</span>
+               <span class="fc1">:+#%@@@@@@@@@</span><span class="fc2">@@@@%*-</span>
+           <span class="fc1">.+%@@@@@@@@@@@@</span><span class="fc2">@@@@@@@@@@@*.</span>
+         <span class="fc1">+@@@@@@@@@@@@@</span><span class="fc2">@@@@@@@@@@@@@@@</span><span class="fc3">@*</span>
+       <span class="fc1">*@@@@@@@@@@@@</span><span class="fc2">@@@@@@@@@@@@@@@@</span><span class="fc3">@@-</span>
+     <span class="fc1">+@@@@@@@@@#+-</span><span class="fc2">.        .:=*%@</span><span class="fc3">@@@=</span>
+    <span class="fc1">%@@@@@@*:    </span><span class="fc2">-=+***+:        </span><span class="fc3">.-</span>
+   <span class="fc1">@@@@@+   </span><span class="fc2">=#@@@@@@@@#=:</span>
+  <span class="fc1">#@@#. .*</span><span class="fc2">@@@@@@@@@%:</span>
+ <span class="fc1">:@%  +</span><span class="fc2">@@@@@@@@@@@+</span>
+ <span class="fc1">#* </span><span class="fc2">*@@@@@@@@@@@@*</span>
+ <span class="fc1">:</span><span class="fc2">=@@@@@@@@%####%</span>
+  <span class="fc2">@@@@#-</span>
+ <span class="fc2">.@@=  -*%@@</span><span class="fc3">@@@%*-</span>
+  <span class="fc2">*: %@@@</span><span class="fc3">@@@@@@@@@@%+.</span>
+    <span class="fc3">##</span><span class="fc4">#%@@@@@@@@@@@@@@</span><span class="fc5">@#+-.    :=*%@@</span><span class="fc6">@@#</span>
+         <span class="fc4">.+%@@@@@@@</span><span class="fc5">@@@@@@@@@@@@@@@</span><span class="fc6">@@@@@=</span>
+             <span class="fc4">=%@</span><span class="fc5">@@@@@@@@@@@@@@@@</span><span class="fc6">@@@@@+</span>
+                <span class="fc5">=#@@@@@@@@@@@</span><span class="fc6">@@@@@@*</span>
+                    <span class="fc5">-+#%%@</span><span class="fc6">@%%#*=.</span></pre>
+              <div class="term-info ff-info">
+                <div class="ff-user">user@choros</div>
+                <div class="ff-sep">-----------</div>
+                <div><span class="tk">OS</span> <span class="ts">❯</span> ChorOS (Chorus Linux) x86_64</div>
+                <div><span class="tk">Kernel</span> <span class="ts">❯</span> 7.3.9-1-chorus</div>
+                <div><span class="tk">Uptime</span> <span class="ts">❯</span> 6 mins</div>
+                <div><span class="tk">Packages</span> <span class="ts">❯</span> 737 (pacman)</div>
+                <div><span class="tk">Shell</span> <span class="ts">❯</span> bash 5.3.20</div>
+                <div><span class="tk">Desktop Environment</span> <span class="ts">❯</span> KDE Plasma 6.8.4</div>
+                <div><span class="tk">Window Manager</span> <span class="ts">❯</span> KWin (Wayland)</div>
+                <div><span class="tk">Memory</span> <span class="ts">❯</span> 1.34 GiB / 16.0 GiB <span class="ff-ok">(8%)</span></div>
+                <div class="ff-palette">
+                  <div class="pal-row">
+                    <span style="background:#1c1e26"></span><span style="background:#e05a5a"></span><span style="background:#8fb96e"></span><span style="background:#e8b86d"></span><span style="background:#6fa3c7"></span><span style="background:#b07cc6"></span><span style="background:#6cc6b5"></span><span style="background:#cbd5e1"></span>
+                  </div>
+                  <div class="pal-row">
+                    <span style="background:#4b5563"></span><span style="background:#f87171"></span><span style="background:#a3d977"></span><span style="background:#fcd34d"></span><span style="background:#7dd3fc"></span><span style="background:#d8b4fe"></span><span style="background:#99f6e4"></span><span style="background:#ffffff"></span>
+                  </div>
+                </div>
+                <div class="ff-prompt">[user@choros ~]$ <span class="ff-cursor"></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Key Highlights Strip (No AI Emoji Bento!) -->
+    <section class="section border-top">
+      <div class="wrap">
+        <div class="highlights">
+          <div class="hl-item spotlight reveal">
+            <span class="hl-num">01</span>
+            <h3 data-i18n="h1_t">Драйвера и игры сразу</h3>
+            <p data-i18n="h1_d">Выбор NVIDIA (open-dkms + Wayland modeset), AMD (Vulkan RADV) или Intel прямо в установщике. Steam, GameMode, MangoHud, Discord, Telegram и Spotify — галочками.</p>
+          </div>
+          <div class="hl-item spotlight reveal delay-1">
+            <span class="hl-num">02</span>
+            <h3 data-i18n="h2_t">Limine + Dual-boot Windows 11</h3>
+            <p data-i18n="h2_d">Стилизованный загрузчик Limine автоматически находит Windows 11 на общем EFI-разделе и не перезаписывает системные файлы Windows.</p>
+          </div>
+          <div class="hl-item spotlight reveal delay-2">
+            <span class="hl-num">03</span>
+            <h3 data-i18n="h3_t">Обновления без переустановки</h3>
+            <p data-i18n="h3_d">При запуске система тихо проверяет релизы GitHub, показывает список изменений и обновляется командой <code>choros-update</code> — без принуждения и сброса данных.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Desktop Environments -->
+    <section class="section border-top" id="desktops">
+      <div class="wrap">
+        <div class="sec-header reveal">
+          <span class="sec-idx">01 / DESKTOPS</span>
+          <h2 class="sec-h2" data-i18n="de_h2">Четыре окружения в установщике</h2>
+          <p class="sec-p" data-i18n="de_p">Каждое настроено в единой монохромной тёмно-серо-белой палитре с 2K-обоями ChorOS Dark и полупрозрачным Alacritty.</p>
+        </div>
+
+        <div class="viewer reveal">
+          <div class="viewer-list" id="de-list">
+            <button class="v-item active" data-de="kde">
+              <div class="v-head"><span>KDE Plasma 6</span><span class="v-tag">SDDM</span></div>
+              <p data-i18n="de_kde_s">Схема ChorOSMono, Dolphin, KCalc, KolourPaint и Wayland.</p>
+            </button>
+            <button class="v-item" data-de="hyprland">
+              <div class="v-head"><span>Hyprland + Noctalia</span><span class="v-tag">Wayland</span></div>
+              <p data-i18n="de_hypr_s">Тайлинг с оболочкой Noctalia Shell и 10 рабочими столами.</p>
+            </button>
+            <button class="v-item" data-de="gnome">
+              <div class="v-head"><span>GNOME</span><span class="v-tag">GDM</span></div>
+              <p data-i18n="de_gnome_s">Тёмный режим prefer-dark с монохромным акцентом slate.</p>
+            </button>
+            <button class="v-item" data-de="xfce">
+              <div class="v-head"><span>Xfce 4.20</span><span class="v-tag">2 GB RAM</span></div>
+              <p data-i18n="de_xfce_s">Лёгкий рабочий стол с монохромным GTK — летает на любом ПК.</p>
+            </button>
+          </div>
+
+          <div class="viewer-media">
+            <div class="media-frame">
+              <img id="de-img" src="assets/desktops/kde.png" alt="KDE Plasma 6" class="media-img zoomable" />
+            </div>
+            <div class="media-meta">
+              <span id="de-title">KDE Plasma 6</span>
+              <span class="media-hint" data-i18n="click_zoom">Нажмите для увеличения</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Browsers -->
+    <section class="section border-top" id="browsers">
+      <div class="wrap">
+        <div class="sec-header reveal">
+          <span class="sec-idx">02 / BROWSERS</span>
+          <h2 class="sec-h2" data-i18n="br_h2">Браузер по умолчанию на выбор</h2>
+          <p class="sec-p" data-i18n="br_p">Выбранный при установке браузер сразу привязывается к системе и клавише Win + W.</p>
+        </div>
+
+        <div class="viewer viewer-rev reveal">
+          <div class="viewer-media">
+            <div class="media-frame">
+              <img id="br-img" src="assets/browsers/astra-browser.png" alt="Astra Browser" class="media-img zoomable" />
+            </div>
+            <div class="media-meta">
+              <span id="br-title">Astra Browser</span>
+              <a id="br-link" href="https://github.com/TheLol1k/Astra-Browser" target="_blank" rel="noopener" class="meta-link">github.com/TheLol1k/Astra-Browser ↗</a>
+            </div>
+          </div>
+
+          <div class="viewer-list" id="br-list">
+            <button class="v-item active" data-br="astra">
+              <div class="v-head"><span>Astra Browser</span><span class="v-tag">Default</span></div>
+              <p data-i18n="br_astra_s">Встроенный AdBlock и оптимизация ОЗУ от TheLol1k.</p>
+            </button>
+            <button class="v-item" data-br="astra-lite">
+              <div class="v-head"><span>Astra Lite</span><span class="v-tag">Luna</span></div>
+              <p data-i18n="br_lite_s">Облегчённая сборка с минимальным потреблением памяти.</p>
+            </button>
+            <button class="v-item" data-br="floria">
+              <div class="v-head"><span>Floria Browser</span><span class="v-tag">Tab Sets</span></div>
+              <p data-i18n="br_floria_s">Умные наборы вкладок для работы, учёбы и игр от BellienSystem.</p>
+            </button>
+            <button class="v-item" data-br="firefox">
+              <div class="v-head"><span>Mozilla Firefox</span><span class="v-tag">Arch extra</span></div>
+              <p data-i18n="br_ff_s">Классический открытый браузер со всеми расширениями.</p>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Wallpapers -->
+    <section class="section border-top" id="wallpapers">
+      <div class="wrap">
+        <div class="sec-header reveal">
+          <span class="sec-idx">03 / WALLPAPERS</span>
+          <h2 class="sec-h2" data-i18n="wp_h2">5 фирменных обоев в 2K</h2>
+          <p class="sec-p" data-i18n="wp_p">Все обои в разрешении 2560×1440 уже лежат в <code>/usr/share/backgrounds/choros/</code>.</p>
+        </div>
+
+        <div class="wp-layout">
+          <figure class="wp-tile wp-featured reveal">
+            <img src="assets/wallpapers/choros-dark.jpg" alt="ChorOS Dark" class="zoomable" loading="lazy" />
+            <figcaption><span>ChorOS Dark</span><span class="wp-res">2560×1440 · Default</span></figcaption>
+          </figure>
+          <figure class="wp-tile reveal delay-1">
+            <img src="assets/wallpapers/choros-waves.jpg" alt="ChorOS Neon Waves" class="zoomable" loading="lazy" />
+            <figcaption><span>Neon Waves</span><span class="wp-res">Limine</span></figcaption>
+          </figure>
+          <figure class="wp-tile reveal delay-2">
+            <img src="assets/wallpapers/choros-light.jpg" alt="ChorOS Light Minimal" class="zoomable" loading="lazy" />
+            <figcaption><span>Light Minimal</span><span class="wp-res">2K</span></figcaption>
+          </figure>
+          <figure class="wp-tile reveal">
+            <img src="assets/wallpapers/choros-mountains.jpg" alt="ChorOS Mountains" class="zoomable" loading="lazy" />
+            <figcaption><span>Mountains</span><span class="wp-res">2K</span></figcaption>
+          </figure>
+          <figure class="wp-tile reveal delay-1">
+            <img src="assets/wallpapers/choros-synthwave.jpg" alt="ChorOS Synthwave" class="zoomable" loading="lazy" />
+            <figcaption><span>Synthwave</span><span class="wp-res">2K</span></figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- System Specs & Keybindings -->
+    <section class="section border-top" id="specs">
+      <div class="wrap">
+        <div class="sec-header reveal">
+          <span class="sec-idx">04 / SYSTEM</span>
+          <h2 class="sec-h2" data-i18n="sp_h2">Требования и управление</h2>
+        </div>
+
+        <div class="specs-grid">
+          <div class="spec-panel spotlight reveal">
+            <h3 data-i18n="req_h3">Системные требования</h3>
+            <dl class="spec-dl">
+              <div><dt data-i18n="req_cpu">Процессор</dt><dd>64-bit x86_64 (2+ ядра)</dd></div>
+              <div><dt data-i18n="req_ram">Оперативная память</dt><dd class="accent-val" data-i18n="req_ram_v">от 2 ГБ (рек. 4–8 ГБ)</dd></div>
+              <div><dt data-i18n="req_disk">Накопитель</dt><dd>20 ГБ+ (SSD / NVMe)</dd></div>
+              <div><dt data-i18n="req_boot">Загрузка</dt><dd>UEFI (Dual-boot Win 11) / BIOS</dd></div>
+              <div><dt data-i18n="req_net">Интернет</dt><dd data-i18n="req_net_v">Нужен при установке</dd></div>
+              <div><dt data-i18n="req_lang">Языки установщика</dt><dd>RU, EN, UK, DE, FR, ES, PL, TR</dd></div>
+            </dl>
+          </div>
+
+          <div class="spec-panel spotlight reveal delay-1">
+            <h3 data-i18n="kb_h3">Глобальные клавиши (все 4 DE)</h3>
+            <dl class="spec-dl">
+              <div><dt><kbd>Win</kbd> + <kbd>W</kbd></dt><dd data-i18n="kb_w">Выбранный браузер</dd></div>
+              <div><dt><kbd>Win</kbd> + <kbd>E</kbd></dt><dd data-i18n="kb_e">Файловый менеджер Dolphin</dd></div>
+              <div><dt><kbd>Win</kbd> + <kbd>`</kbd></dt><dd data-i18n="kb_term">Полупрозрачный Alacritty</dd></div>
+              <div><dt><kbd>Win</kbd> + <kbd>Q</kbd> / <kbd>Alt</kbd>+<kbd>F4</kbd></dt><dd data-i18n="kb_close">Закрыть окно</dd></div>
+              <div><dt><kbd>Alt</kbd> + <kbd>Shift</kbd></dt><dd data-i18n="kb_lang">Переключение раскладки</dd></div>
+              <div><dt><kbd>Win</kbd> + <kbd>1</kbd>…<kbd>0</kbd></dt><dd data-i18n="kb_ws">10 столов (Hyprland + Noctalia)</dd></div>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Authors with Real GitHub Avatars -->
+    <section class="section border-top" id="authors">
+      <div class="wrap">
+        <div class="sec-header reveal">
+          <span class="sec-idx">05 / AUTHORS</span>
+          <h2 class="sec-h2" data-i18n="au_h2">Создатели проекта</h2>
+        </div>
+
+        <div class="authors-row">
+          <a href="https://github.com/TheLol1k" target="_blank" rel="noopener" class="author-tile spotlight reveal">
+            <img src="assets/avatars/thelol1k.jpg" alt="TheLol1k" class="author-img" />
+            <div class="author-meta">
+              <div class="author-name">TheLol1k</div>
+              <div class="author-role" data-i18n="au_1">Создатель ChorOS (Chorus Linux) и Astra Browser</div>
+            </div>
+            <svg class="ext-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17L17 7M7 7h10v10"/></svg>
+          </a>
+
+          <a href="https://github.com/BellienSystem" target="_blank" rel="noopener" class="author-tile spotlight reveal delay-1">
+            <img src="assets/avatars/belliensystem.jpg" alt="BellienSystem" class="author-img" />
+            <div class="author-meta">
+              <div class="author-name">BellienSystem</div>
+              <div class="author-role" data-i18n="au_2">Создатель ChorOS (Chorus Linux) и Floria Browser</div>
+            </div>
+            <svg class="ext-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17L17 7M7 7h10v10"/></svg>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer border-top">
+    <div class="wrap footer-inner">
+      <div class="footer-left">
+        <img src="assets/choros-logo.svg" alt="ChorOS" width="20" height="20" />
+        <span>ChorOS (Chorus Linux)</span>
+      </div>
+      <div class="footer-right">
+        <a href="https://github.com/TheLol1k/Chorus-Linux" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/TheLol1k/Chorus-Linux/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/TheLol1k/Astra-Browser" target="_blank" rel="noopener">Astra Browser</a>
+        <a href="https://github.com/BellienSystem/Floria-Browser" target="_blank" rel="noopener">Floria Browser</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Lightbox -->
+  <div id="lightbox" class="lightbox" aria-hidden="true">
+    <button id="lb-close" class="lb-close" aria-label="Close">✕</button>
+    <img id="lb-img" src="" alt="Preview" />
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
