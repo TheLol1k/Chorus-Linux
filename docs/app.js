@@ -116,7 +116,7 @@ const BRS = {
   astra:        { title: "Astra Browser",   img: "assets/browsers/astra-browser.png", url: "https://github.com/TheLol1k/Astra-Browser",      label: "github.com/TheLol1k/Astra-Browser ↗" },
   "astra-lite": { title: "Astra Lite",      img: "assets/browsers/astra-lite.png",    url: "https://github.com/TheLol1k/Astra-Browser",      label: "github.com/TheLol1k/Astra-Browser ↗" },
   floria:       { title: "Floria Browser",  img: "assets/browsers/floria.png",        url: "https://github.com/BellienSystem/Floria-Browser", label: "github.com/BellienSystem/Floria-Browser ↗" },
-  firefox:      { title: "Mozilla Firefox", img: "assets/browsers/firefox.svg",       url: "https://www.mozilla.org/firefox/",                label: "mozilla.org/firefox ↗" },
+  firefox:      { title: "Mozilla Firefox", img: "assets/browsers/firefox.png",       url: "https://www.mozilla.org/firefox/",                label: "mozilla.org/firefox ↗" },
 };
 
 let lang = "ru";
