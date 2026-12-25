@@ -1,5 +1,5 @@
 pkgname=choros-limine-theme
-pkgver=1.2.0
+pkgver=1.2.1
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) Limine bootloader theme, dual-boot installer and kernel sync hook"
 arch=('any')
@@ -63,6 +63,12 @@ if [ -f /usr/share/limine/BOOTX64.EFI ]; then
     mkdir -p "${ESP_DIR}/EFI/BOOT"
     cp /usr/share/limine/BOOTX64.EFI "${ESP_DIR}/EFI/BOOT/BOOTX64.EFI"
   fi
+fi
+
+# Always install limine-bios.sys so Legacy BIOS boots cleanly too
+if [ -f /usr/share/limine/limine-bios.sys ]; then
+  cp -f /usr/share/limine/limine-bios.sys "${ESP_DIR}/limine/limine-bios.sys"
+  cp -f /usr/share/limine/limine-bios.sys "${ESP_DIR}/limine-bios.sys"
 fi
 
 # Copy ChorOS Limine wallpaper and sync kernel/initramfs onto ESP
@@ -143,14 +149,29 @@ fi
 
 cp -f "${LIMINE_CONF}" "${ESP_DIR}/limine.conf"
 
-# Register UEFI boot entry cleanly
+# Register UEFI boot entry OR install Legacy BIOS stage 1/2 automatically
+ESP_SRC="$(findmnt -n -o SOURCE "${ESP_DIR}" | sed 's/\[.*\]//')"
+ESP_DISK="$(lsblk -no pkname "${ESP_SRC}" 2>/dev/null | head -n1 || true)"
+ESP_PART="$(cat "/sys/class/block/$(basename "${ESP_SRC}")/partition" 2>/dev/null || true)"
+
 if [ -d /sys/firmware/efi/efivars ]; then
-  ESP_SRC="$(findmnt -n -o SOURCE "${ESP_DIR}" | sed 's/\[.*\]//')"
-  ESP_DISK="$(lsblk -no pkname "${ESP_SRC}" 2>/dev/null | head -n1 || true)"
-  ESP_PART="$(cat "/sys/class/block/$(basename "${ESP_SRC}")/partition" 2>/dev/null || true)"
   if [ -n "${ESP_DISK}" ] && [ -n "${ESP_PART}" ]; then
     efibootmgr --create --disk "/dev/${ESP_DISK}" --part "${ESP_PART}" \
       --label "ChorOS (Chorus Linux)" --loader '\EFI\limine\BOOTX64.EFI' --unicode || true
+  fi
+else
+  if [ -n "${ESP_DISK}" ] && command -v limine >/dev/null 2>&1; then
+    PTTYPE="$(blkid -s PTTYPE -o value "/dev/${ESP_DISK}" 2>/dev/null || true)"
+    if [ "${PTTYPE}" = "gpt" ]; then
+      BIOS_PART="$(parted -ms "/dev/${ESP_DISK}" print 2>/dev/null | awk -F: '/bios_grub/{print $1; exit}' || true)"
+      if [ -n "${BIOS_PART}" ]; then
+        limine bios-install "/dev/${ESP_DISK}" "${BIOS_PART}"
+      else
+        echo "[ChorOS] WARNING: Legacy BIOS on GPT requires a bios_grub partition."
+      fi
+    else
+      limine bios-install "/dev/${ESP_DISK}"
+    fi
   fi
 fi
 

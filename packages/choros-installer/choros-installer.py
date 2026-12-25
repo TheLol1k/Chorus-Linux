@@ -826,8 +826,9 @@ class InstallWorker(QThread):
             self.cleanup_mounts(target_disk)
             self.ensure_mirrors_and_keyring()
 
-            # 2. Disk partitioning & formatting
-            self.progress.emit(12, "Partitioning & formatting disk...")
+            # 2. Disk partitioning & formatting (supports both UEFI/GPT and Legacy BIOS/MBR)
+            is_efi = Path("/sys/firmware/efi").exists()
+            self.progress.emit(12, f"Partitioning & formatting disk ({'UEFI/GPT' if is_efi else 'Legacy BIOS/MBR'})...")
             if cfg["part_mode"] == "erase":
                 disk = cfg["disk"]
                 if not disk:
@@ -836,14 +837,20 @@ class InstallWorker(QThread):
                 efi_part = f"{disk}{sep}1"
                 root_part = f"{disk}{sep}2"
                 self.run_cmd(["wipefs", "-af", disk])
-                self.run_cmd(["parted", "-s", disk, "mklabel", "gpt"])
-                self.run_cmd(["parted", "-s", disk, "mkpart", "EFI", "fat32", "1MiB", "513MiB"])
-                self.run_cmd(["parted", "-s", disk, "set", "1", "esp", "on"])
-                self.run_cmd(["parted", "-s", disk, "mkpart", "CHOROS", "btrfs", "513MiB", "100%"])
+                if is_efi:
+                    self.run_cmd(["parted", "-s", disk, "mklabel", "gpt"])
+                    self.run_cmd(["parted", "-s", disk, "mkpart", "EFI", "fat32", "1MiB", "513MiB"])
+                    self.run_cmd(["parted", "-s", disk, "set", "1", "esp", "on"])
+                    self.run_cmd(["parted", "-s", disk, "mkpart", "CHOROS", "btrfs", "513MiB", "100%"])
+                else:
+                    self.run_cmd(["parted", "-s", disk, "mklabel", "msdos"])
+                    self.run_cmd(["parted", "-s", disk, "mkpart", "primary", "fat32", "1MiB", "513MiB"])
+                    self.run_cmd(["parted", "-s", disk, "set", "1", "boot", "on"])
+                    self.run_cmd(["parted", "-s", disk, "mkpart", "primary", "btrfs", "513MiB", "100%"])
                 self.run_cmd(["partprobe", disk])
                 self.run_cmd(["udevadm", "settle"])
                 subprocess.run(["sleep", "2"])
-                self.run_cmd(["mkfs.fat", "-F32", "-n", "EFI", efi_part])
+                self.run_cmd(["mkfs.fat", "-F32", "-n", "EFI" if is_efi else "BOOT", efi_part])
                 self.run_cmd(["mkfs.btrfs", "-f", "-L", "CHOROS", root_part])
             else:
                 efi_part = cfg["efi_part"]
@@ -1635,6 +1642,7 @@ class ChorosInstaller(QMainWindow):
         apps = [n for k, n, _, _ in OPTIONAL_APPS if self.cfg["apps"][k]]
         disk_txt = f"Erase {self.cfg['disk']} (Btrfs)" if self.cfg["part_mode"] == "erase" else f"Dual-boot: EFI={self.cfg['efi_part']}, Root={self.cfg['root_part']} (Btrfs)"
 
+        boot_mode_txt = "Limine (UEFI + Windows 11 auto-detect)" if self._efi_ok else "Limine (Legacy BIOS / MBR)"
         self.summary_label.setText(
             f"<b>Language:</b> {lang_name} · <b>Timezone:</b> {self.cfg['timezone']} · <b>Keyboard:</b> {kb_str}<br>"
             f"<b>Disk:</b> {disk_txt}<br>"
@@ -1643,7 +1651,7 @@ class ChorosInstaller(QMainWindow):
             f"<b>Default Browser:</b> <span style='color:#c084fc'>{br_name}</span><br>"
             f"<b>Optional Apps:</b> {', '.join(apps) if apps else 'Base set only'}<br>"
             f"<b>User:</b> {self.cfg['username']}@{self.cfg['hostname']}<br>"
-            f"<b>Bootloader:</b> Limine (ChorOS theme + Windows 11 auto-detect)"
+            f"<b>Bootloader:</b> {boot_mode_txt}"
         )
 
     def set_step(self, idx):
