@@ -1,5 +1,5 @@
 pkgname=choros-branding
-pkgver=1.1.0
+pkgver=1.2.0
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) OS identity, logos, fastfetch config and pacman hook"
 arch=('any')
@@ -20,10 +20,10 @@ ID=choros
 ID_LIKE=arch
 BUILD_ID=rolling
 ANSI_COLOR="38;2;0;229;255"
-HOME_URL="https://github.com/TheLol1k"
+HOME_URL="https://thelol1k.github.io/Chorus-Linux/"
 DOCUMENTATION_URL="https://wiki.archlinux.org/"
-SUPPORT_URL="https://github.com/TheLol1k"
-BUG_REPORT_URL="https://github.com/TheLol1k"
+SUPPORT_URL="https://github.com/TheLol1k/Chorus-Linux"
+BUG_REPORT_URL="https://github.com/TheLol1k/Chorus-Linux/issues"
 LOGO=choros-logo
 EOF
 
@@ -43,10 +43,12 @@ When = PostTransaction
 Exec = /usr/bin/install -Dm644 /usr/share/choros/os-release /usr/lib/os-release
 EOF
 
-  # Logos
+  # Logos (colored + pure white monochrome variant for KDE Plasma Start / Kickoff)
   install -Dm644 "${assets_dir}/choros-logo.jpg" "${pkgdir}/usr/share/pixmaps/choros-logo.jpg"
   install -Dm644 "${assets_dir}/choros-logo.svg" "${pkgdir}/usr/share/pixmaps/choros-logo.svg"
   install -Dm644 "${assets_dir}/choros-logo.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/choros-logo.svg"
+  install -Dm644 "${assets_dir}/choros-logo-white.svg" "${pkgdir}/usr/share/pixmaps/choros-logo-white.svg"
+  install -Dm644 "${assets_dir}/choros-logo-white.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/choros-logo-white.svg"
 
   # Custom ChorOS 3-wave "C" dense ASCII logo (@%#*+=-:.) with 6-stop diagonal gradient
   cat > "${pkgdir}/usr/share/choros/fastfetch-logo.txt" <<'ASCII'

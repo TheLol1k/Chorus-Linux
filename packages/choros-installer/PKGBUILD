@@ -1,10 +1,10 @@
 pkgname=choros-installer
-pkgver=1.0.0
+pkgver=1.2.0
 pkgrel=1
 pkgdesc="Native ChorOS (Chorus Linux) PyQt6 graphical OS installer"
 arch=('any')
 license=('MIT')
-depends=('python' 'python-pyqt6' 'arch-install-scripts' 'parted' 'btrfs-progs' 'dosfstools' 'curl' 'inter-font')
+depends=('python' 'python-pyqt6' 'arch-install-scripts' 'parted' 'btrfs-progs' 'dosfstools' 'curl' 'inter-font' 'psmisc')
 
 package() {
   local assets_dir="${startdir}/../../assets"
@@ -16,7 +16,7 @@ package() {
   install -Dm644 "${assets_dir}/browsers/astra-browser.png" "${pkgdir}/usr/share/choros/installer/browsers/astra-browser.png"
   install -Dm644 "${assets_dir}/browsers/astra-lite.png" "${pkgdir}/usr/share/choros/installer/browsers/astra-lite.png"
   install -Dm644 "${assets_dir}/browsers/floria.png" "${pkgdir}/usr/share/choros/installer/browsers/floria.png"
-  install -Dm644 "${assets_dir}/browsers/firefox.svg" "${pkgdir}/usr/share/choros/installer/browsers/firefox.svg"
+  install -Dm644 "${assets_dir}/browsers/firefox.png" "${pkgdir}/usr/share/choros/installer/browsers/firefox.png"
   install -Dm644 "${assets_dir}/desktops/kde.png" "${pkgdir}/usr/share/choros/installer/desktops/kde.png"
   install -Dm644 "${assets_dir}/desktops/hyprland.png" "${pkgdir}/usr/share/choros/installer/desktops/hyprland.png"
   install -Dm644 "${assets_dir}/desktops/gnome.png" "${pkgdir}/usr/share/choros/installer/desktops/gnome.png"

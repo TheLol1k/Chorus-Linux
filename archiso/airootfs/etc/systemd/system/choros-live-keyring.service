@@ -1,0 +1,11 @@
+[Unit]
+Description=Initialize Pacman PGP keyring for ChorOS Live ISO
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'if [ ! -f /etc/pacman.d/gnupg/pubring.gpg ]; then pacman-key --init && pacman-key --populate archlinux cachyos; fi'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

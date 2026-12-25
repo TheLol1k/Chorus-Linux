@@ -1,6 +1,6 @@
 pkgname=astra-browser-bin
 pkgver=1.1.2
-pkgrel=1
+pkgrel=2
 pkgdesc="Astra Browser — fast privacy-focused browser with built-in AdBlock (ChorOS default)"
 arch=('x86_64')
 url="https://github.com/TheLol1k/Astra-Browser"
@@ -19,6 +19,8 @@ prepare() {
 package() {
   install -dm755 "${pkgdir}/opt/astra-browser"
   cp -a squashfs-root/. "${pkgdir}/opt/astra-browser/"
+  # Fix AppImage squashfs 0700 directory permissions so non-root users can run Astra Browser
+  chmod -R u+rwX,go+rX,go-w "${pkgdir}/opt/astra-browser"
 
   install -dm755 "${pkgdir}/usr/bin"
   cat > "${pkgdir}/usr/bin/astra-browser" <<'EOF'

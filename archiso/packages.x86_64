@@ -13,6 +13,7 @@ zram-generator
 arch-install-scripts
 
 # === CachyOS & AUR ===
+archlinux-keyring
 cachyos-keyring
 cachyos-mirrorlist
 cachyos-v3-mirrorlist
@@ -39,6 +40,7 @@ mousepad
 gparted
 xorg-server
 xorg-xhost
+xorg-xrandr
 xf86-input-libinput
 mesa
 vulkan-radeon
@@ -69,6 +71,9 @@ gptfdisk
 os-prober
 
 # === Utilities & Fonts ===
+nano
+vim
+psmisc
 git
 curl
 wget

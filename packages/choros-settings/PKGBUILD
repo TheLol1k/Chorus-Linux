@@ -1,5 +1,5 @@
 pkgname=choros-settings
-pkgver=1.0.0
+pkgver=1.2.0
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) post-install defaults, DE theming, default browser and CachyOS CPU repo optimizer"
 arch=('any')
@@ -9,16 +9,61 @@ depends=('bash')
 package() {
   install -dm755 "${pkgdir}/usr/local/bin" "${pkgdir}/etc/choros" "${pkgdir}/etc/skel/.config/alacritty" "${pkgdir}/etc/skel/.config/autostart" "${pkgdir}/usr/share/applications" "${pkgdir}/etc/xdg/autostart"
 
-  # One-shot KDE Plasma 6 wallpaper & dark theme applier (works in both Live ISO and installed OS)
+  # One-shot KDE Plasma 6 dark monochrome theme, 2K wallpaper & white ChorOS Start (Kickoff) icon
   cat > "${pkgdir}/usr/local/bin/choros-apply-kde-wallpaper" <<'KDEWP'
 #!/usr/bin/env bash
-sleep 2
+plasma_ready() {
+  if command -v gdbus >/dev/null 2>&1; then
+    gdbus introspect --session --dest org.kde.plasmashell --object-path /PlasmaShell >/dev/null 2>&1
+  elif command -v qdbus6 >/dev/null 2>&1; then
+    qdbus6 org.kde.plasmashell /PlasmaShell >/dev/null 2>&1
+  else
+    pgrep -x plasmashell >/dev/null 2>&1
+  fi
+}
+
+# Wait up to 25 seconds for PlasmaShell D-Bus service to initialize
+for _ in $(seq 1 25); do
+  if plasma_ready; then
+    break
+  fi
+  sleep 1
+done
+
 if command -v plasma-apply-lookandfeel >/dev/null 2>&1; then
   plasma-apply-lookandfeel -a org.kde.breezedark.desktop >/dev/null 2>&1 || true
+fi
+if command -v plasma-apply-colorscheme >/dev/null 2>&1; then
+  plasma-apply-colorscheme ChorOSMono >/dev/null 2>&1 || true
 fi
 if command -v plasma-apply-wallpaperimage >/dev/null 2>&1 && [ -f /usr/share/backgrounds/choros/default.jpg ]; then
   plasma-apply-wallpaperimage /usr/share/backgrounds/choros/default.jpg >/dev/null 2>&1 || true
 fi
+
+# Replace default KDE Kickoff ("Start") icon with white ChorOS logo on every panel
+if [ -f /usr/share/pixmaps/choros-logo-white.svg ]; then
+  JS='
+var ps = panels();
+for (var i = 0; i < ps.length; i++) {
+  var ws = ps[i].widgets();
+  for (var j = 0; j < ws.length; j++) {
+    var w = ws[j];
+    if (w.type === "org.kde.plasma.kickoff" || w.type === "org.kde.plasma.kicker" || w.type === "org.kde.plasma.kickerdash") {
+      w.currentConfigGroup = ["General"];
+      w.writeConfig("icon", "/usr/share/pixmaps/choros-logo-white.svg");
+      w.reloadConfig();
+    }
+  }
+}
+'
+  if command -v gdbus >/dev/null 2>&1; then
+    gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell \
+      --method org.kde.PlasmaShell.evaluateScript "${JS}" >/dev/null 2>&1 || true
+  elif command -v qdbus6 >/dev/null 2>&1; then
+    qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "${JS}" >/dev/null 2>&1 || true
+  fi
+fi
+
 rm -f "${HOME}/.config/autostart/choros-kde-wallpaper.desktop"
 KDEWP
   chmod +x "${pkgdir}/usr/local/bin/choros-apply-kde-wallpaper"
@@ -26,23 +71,63 @@ KDEWP
   cat > "${pkgdir}/etc/skel/.config/autostart/choros-kde-wallpaper.desktop" <<'KDEWPD'
 [Desktop Entry]
 Type=Application
-Name=Apply ChorOS Dark Wallpaper
+Name=Apply ChorOS KDE Theme, Wallpaper & Start Icon
 Exec=/usr/local/bin/choros-apply-kde-wallpaper
 OnlyShowIn=KDE;
 X-KDE-Autostart-Phase=2
 KDEWPD
 
-  # Apply 2K ChorOS Dark wallpaper across any monitor name on Xfce (Live ISO & installed OS)
+  # Apply 2K ChorOS Dark wallpaper across ALL connected monitors on Xfce (Live ISO & installed OS)
   cat > "${pkgdir}/usr/local/bin/choros-apply-xfce-wallpaper" <<'XFCEWP'
 #!/usr/bin/env bash
-sleep 1
-if command -v xfconf-query >/dev/null 2>&1 && [ -f /usr/share/backgrounds/choros/default.jpg ]; then
+WP="/usr/share/backgrounds/choros/default.jpg"
+[ -f "${WP}" ] || exit 0
+command -v xfconf-query >/dev/null 2>&1 || exit 0
+
+# Wait for xfdesktop to start and register xfconf channels
+for _ in $(seq 1 15); do
+  if pgrep -x xfdesktop >/dev/null 2>&1 && xfconf-query -c xfce4-desktop -l >/dev/null 2>&1; then
+    break
+  fi
+  sleep 1
+done
+
+apply_all() {
+  local monitors="monitor0 monitorVirtual-1"
+  if command -v xrandr >/dev/null 2>&1; then
+    local xmons
+    xmons="$(xrandr --query 2>/dev/null | awk '/ connected/{print "monitor"$1}')"
+    [ -n "${xmons}" ] && monitors="${monitors} ${xmons}"
+  fi
+
+  # Update any existing last-image properties created by xfdesktop
+  local prop
   for prop in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep -E 'last-image$'); do
-    xfconf-query -c xfce4-desktop -p "${prop}" -s /usr/share/backgrounds/choros/default.jpg >/dev/null 2>&1 || true
+    xfconf-query -c xfce4-desktop -p "${prop}" -s "${WP}" >/dev/null 2>&1 || true
+    local base="${prop%/last-image}"
+    xfconf-query -c xfce4-desktop -p "${base}/image-style" -n -t int -s 5 >/dev/null 2>&1 || true
+    xfconf-query -c xfce4-desktop -p "${base}/color-style" -n -t int -s 0 >/dev/null 2>&1 || true
   done
-  xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitorVirtual-1/workspace0/last-image -n -t string -s /usr/share/backgrounds/choros/default.jpg >/dev/null 2>&1 || true
+
+  # Proactively set on every connected monitor across workspace0..workspace3
+  local mon ws
+  for mon in ${monitors}; do
+    for ws in workspace0 workspace1 workspace2 workspace3; do
+      xfconf-query -c xfce4-desktop -p "/backdrop/screen0/${mon}/${ws}/last-image" -n -t string -s "${WP}" >/dev/null 2>&1 || true
+      xfconf-query -c xfce4-desktop -p "/backdrop/screen0/${mon}/${ws}/image-style" -n -t int -s 5 >/dev/null 2>&1 || true
+      xfconf-query -c xfce4-desktop -p "/backdrop/screen0/${mon}/${ws}/color-style" -n -t int -s 0 >/dev/null 2>&1 || true
+    done
+  done
+}
+
+# Apply twice (immediately and after 3s) so late monitor detection never reverts to default Xfce mouse
+apply_all
+sleep 3
+apply_all
+
+if [ "$(id -un)" != "liveuser" ]; then
+  rm -f "${HOME}/.config/autostart/choros-xfce-wallpaper.desktop"
 fi
-rm -f "${HOME}/.config/autostart/choros-xfce-wallpaper.desktop"
 XFCEWP
   chmod +x "${pkgdir}/usr/local/bin/choros-apply-xfce-wallpaper"
 
@@ -205,7 +290,13 @@ AUTOUPD
   # Universal browser launcher (opens whichever browser was selected in installer)
   cat > "${pkgdir}/usr/local/bin/choros-open-browser" <<'OBR'
 #!/usr/bin/env bash
-if [ -n "${BROWSER:-}" ] && command -v "${BROWSER}" >/dev/null 2>&1; then
+CHOSEN=""
+if [ -f /etc/choros/browser ]; then
+  CHOSEN="$(tr -d '[:space:]' < /etc/choros/browser)"
+fi
+if [ -n "${CHOSEN}" ] && command -v "${CHOSEN}" >/dev/null 2>&1; then
+  exec "${CHOSEN}" "$@"
+elif [ -n "${BROWSER:-}" ] && command -v "${BROWSER}" >/dev/null 2>&1; then
   exec "${BROWSER}" "$@"
 elif command -v astra-browser >/dev/null 2>&1; then
   exec astra-browser "$@"
@@ -297,7 +388,8 @@ elif command -v floria &>/dev/null; then
 fi
 
 echo "[ChorOS] Setting default browser: ${BROWSER_BIN} (${BROWSER_DESKTOP})"
-mkdir -p /etc/xdg /etc/skel/.config
+mkdir -p /etc/choros /etc/xdg /etc/skel/.config
+echo "${BROWSER_BIN}" > /etc/choros/browser
 cat > /etc/xdg/mimeapps.list <<MIME
 [Default Applications]
 text/html=${BROWSER_DESKTOP}
@@ -339,7 +431,7 @@ picture-options='zoom'
 exec='alacritty'
 
 [org/gnome/settings-daemon/plugins/media-keys]
-custom-keybindings=['/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-browser/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-dolphin/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-terminal/']
+custom-keybindings=['/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-browser/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-dolphin/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-terminal/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-terminal-return/']
 
 [org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-browser]
 binding='<Super>w'
@@ -355,6 +447,11 @@ name='Dolphin File Manager'
 binding='<Super>grave'
 command='alacritty'
 name='Alacritty Terminal'
+
+[org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-terminal-return]
+binding='<Super>Return'
+command='alacritty'
+name='Alacritty Terminal (60% Keyboard)'
 
 [org/gnome/desktop/wm/keybindings]
 close=['<Alt>F4', '<Super>q']
@@ -432,7 +529,7 @@ cat > /etc/skel/.config/kglobalshortcutsrc <<'KSHORT'
 Window Close=Alt+F4\tMeta+Q,Alt+F4,Close Window
 
 [services][Alacritty.desktop]
-_launch=Meta+`
+_launch=Meta+`\tMeta+Return
 
 [services][choros-open-browser.desktop]
 _launch=Meta+W
@@ -455,6 +552,7 @@ cat > /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcut
       <property name="&lt;Super&gt;w" type="string" value="/usr/local/bin/choros-open-browser"/>
       <property name="&lt;Super&gt;e" type="string" value="dolphin"/>
       <property name="&lt;Super&gt;grave" type="string" value="alacritty"/>
+      <property name="&lt;Super&gt;Return" type="string" value="alacritty"/>
     </property>
   </property>
   <property name="xfwm4" type="empty">
@@ -493,11 +591,11 @@ elif pacman -Qq sddm &>/dev/null; then
   systemctl enable sddm.service || true
 fi
 
-# Apply /etc/skel to created user homes
+# Apply /etc/skel to created user homes (ensure fresh post-install configs always land)
 for home_dir in /home/*; do
   [ -d "${home_dir}" ] || continue
   user_name="$(basename "${home_dir}")"
-  cp -rn /etc/skel/. "${home_dir}/" 2>/dev/null || true
+  cp -rf /etc/skel/. "${home_dir}/" 2>/dev/null || true
   chown -R "${user_name}:${user_name}" "${home_dir}" 2>/dev/null || true
 done
 

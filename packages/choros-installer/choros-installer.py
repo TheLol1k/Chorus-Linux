@@ -5,12 +5,12 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
-from PyQt6.QtCore import Qt, QThread, pyqtSignal
+from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QPixmap, QIcon
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QDialog, QWidget, QVBoxLayout, QHBoxLayout,
     QGridLayout, QLabel, QPushButton, QStackedWidget, QFrame, QLineEdit,
-    QComboBox, QProgressBar, QTextEdit, QMessageBox, QScrollArea
+    QComboBox, QProgressBar, QPlainTextEdit, QMessageBox, QScrollArea
 )
 
 ASSETS_DIR = Path("/usr/share/choros/installer")
@@ -483,11 +483,19 @@ QProgressBar::chunk {
     border-radius: 7px;
     background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #00f5d4, stop:0.5 #2ea8ff, stop:1 #8a5cff);
 }
-QTextEdit#logView {
+QPlainTextEdit#logView {
     background-color: #090c14; color: #94a3b8; border: 1px solid #1e293b;
     border-radius: 10px; font-family: "JetBrainsMono Nerd Font", monospace; font-size: 11px; padding: 8px;
 }
 QScrollArea { border: none; background: transparent; }
+"""
+
+DEFAULT_MIRRORLIST = """## ChorOS (Chorus Linux) default Arch Linux mirrors
+Server = https://mirror.yandex.ru/archlinux/$repo/os/$arch
+Server = https://mirror.rackspace.com/archlinux/$repo/os/$arch
+Server = https://fastly.mirror.pkgbuild.com/$repo/os/$arch
+Server = https://mirror.osbeck.com/archlinux/$repo/os/$arch
+Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch
 """
 
 BROWSERS = [
@@ -497,15 +505,15 @@ BROWSERS = [
      "Облегчённая версия Astra с минимальным потреблением памяти."),
     ("floria-bin", "Floria Browser", "Tab Sets · BellienSystem", "browsers/floria.png",
      "Браузер от BellienSystem с умными наборами вкладок для работы, учёбы и игр."),
-    ("firefox", "Mozilla Firefox", "Classic · Arch extra", "browsers/firefox.svg",
+    ("firefox", "Mozilla Firefox", "Classic · Arch extra", "browsers/firefox.png",
      "Классический открытый браузер из официальных репозиториев Arch Linux."),
 ]
 
 DES = [
-    ("kde", "KDE Plasma", "Breeze Dark + Dolphin (SDDM)",
+    ("kde", "KDE Plasma", "Breeze Dark + ChorOS Start Icon (SDDM)",
      ["plasma-meta", "sddm", "konsole", "kde-gtk-config", "breeze-gtk"]),
     ("hyprland", "Hyprland + Noctalia", "Wayland tiling + Noctalia + 10 workspaces",
-     ["hyprland", "choros-hyprland", "xdg-desktop-portal-hyprland", "polkit-kde-agent", "swaybg", "grim", "slurp", "wl-clipboard", "wofi", "sddm"]),
+     ["hyprland", "noctalia", "choros-hyprland", "xdg-desktop-portal-hyprland", "polkit-kde-agent", "swaybg", "grim", "slurp", "wl-clipboard", "wofi", "sddm"]),
     ("gnome", "GNOME", "Clean dark UI (GDM)",
      ["gnome", "gnome-tweaks", "gdm"]),
     ("xfce", "Xfce", "Ultra-fast lightweight desktop (SDDM)",
@@ -530,15 +538,15 @@ OPTIONAL_APPS = [
 
 BASE_PACKAGES = [
     "base", "base-devel", "linux-cachyos", "linux-cachyos-headers", "linux-firmware",
-    "amd-ucode", "intel-ucode", "cachyos-keyring", "cachyos-mirrorlist",
+    "amd-ucode", "intel-ucode", "archlinux-keyring", "cachyos-keyring", "cachyos-mirrorlist",
     "cachyos-v3-mirrorlist", "cachyos-settings", "ananicy-cpp", "yay",
     "limine", "efibootmgr", "choros-branding", "choros-wallpapers",
     "choros-limine-theme", "choros-settings",
     "networkmanager", "bluez", "bluez-utils", "wireless-regdb",
     "pipewire", "pipewire-alsa", "pipewire-pulse", "pipewire-jack", "wireplumber",
     "sof-firmware", "cups", "btrfs-progs", "ntfs-3g", "exfatprogs", "dosfstools",
-    "os-prober", "gvfs", "udisks2",
-    "alacritty", "libnotify", "python", "mousepad", "kcalc", "kolourpaint",
+    "os-prober", "gvfs", "udisks2", "psmisc", "xorg-xrandr",
+    "alacritty", "libnotify", "python", "nano", "vim", "mousepad", "kcalc", "kolourpaint",
     "dolphin", "gparted", "gwenview", "vlc", "ark", "okular", "spectacle",
     "7zip", "unrar", "unzip", "zip", "fastfetch", "btop", "git", "curl", "wget",
     "sudo", "xdg-user-dirs", "noto-fonts", "noto-fonts-cjk", "noto-fonts-emoji",
@@ -669,23 +677,75 @@ class InstallWorker(QThread):
         super().__init__()
         self.cfg = cfg
 
-    def run_cmd(self, cmd, chroot=False):
+    def run_cmd(self, cmd, chroot=False, on_line=None):
         if chroot:
             cmd = ["arch-chroot", "/mnt"] + cmd
         self.log.emit("$ " + " ".join(cmd))
-        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", bufsize=1)
         for line in proc.stdout:
-            self.log.emit(line.rstrip())
+            clean = line.rstrip()
+            if clean:
+                self.log.emit(clean)
+                if on_line:
+                    on_line(clean)
         rc = proc.wait()
         if rc != 0:
             raise RuntimeError(f"Command failed ({rc}): {' '.join(cmd)}")
 
-    def run(self):
-        try:
-            cfg = self.cfg
-            subprocess.run(["umount", "-R", "/mnt"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    def cleanup_mounts(self, disk=None):
+        """Kill any lingering gpg-agent/processes holding /mnt and cleanly unmount."""
+        if Path("/mnt/etc/pacman.d/gnupg").exists():
+            subprocess.run(
+                ["gpgconf", "--homedir", "/mnt/etc/pacman.d/gnupg", "--kill", "all"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            )
+        if subprocess.run(["mountpoint", "-q", "/mnt"]).returncode == 0:
+            subprocess.run(["fuser", "-km", "/mnt"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run(["sleep", "1"])
+            rc = subprocess.run(["umount", "-R", "/mnt"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+            if rc != 0:
+                subprocess.run(["umount", "-Rl", "/mnt"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if disk:
+            subprocess.run(["partprobe", disk], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run(["udevadm", "settle"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-            self.progress.emit(10, "Partitioning & formatting disk...")
+    def ensure_mirrors_and_keyring(self):
+        """Verify Arch/CachyOS/ChorOS mirrors and initialize PGP keyrings BEFORE touching any disk."""
+        self.progress.emit(4, "Checking Pacman mirrors & PGP keyrings...")
+        repos = subprocess.check_output(["pacman-conf", "--repo-list"], text=True).splitlines()
+        missing_servers = []
+        for repo in repos:
+            servers = subprocess.check_output(["pacman-conf", "--repo", repo, "Server"], text=True).strip()
+            if not servers:
+                missing_servers.append(repo)
+
+        if missing_servers:
+            self.log.emit(f"[INFO] No active mirrors for {', '.join(missing_servers)} — writing ChorOS default mirrorlist...")
+            os.makedirs("/etc/pacman.d", exist_ok=True)
+            Path("/etc/pacman.d/mirrorlist").write_text(DEFAULT_MIRRORLIST)
+
+        # Re-check every repo has at least one mirror
+        for repo in repos:
+            servers = subprocess.check_output(["pacman-conf", "--repo", repo, "Server"], text=True).strip()
+            if not servers:
+                raise RuntimeError(f"No mirrors configured for repository: {repo}")
+
+        # Ensure Live ISO keyring is initialized and populated
+        if not Path("/etc/pacman.d/gnupg/pubring.gpg").exists():
+            self.run_cmd(["pacman-key", "--init"])
+        self.run_cmd(["pacman-key", "--populate", "archlinux", "cachyos"])
+        self.run_cmd(["pacman", "-Syy"])
+
+    def run(self):
+        cfg = self.cfg
+        target_disk = cfg["disk"] if cfg.get("part_mode") == "erase" else None
+        try:
+            # 1. Pre-flight BEFORE touching disk (mirrors, PGP keys, clean any previous /mnt)
+            self.cleanup_mounts(target_disk)
+            self.ensure_mirrors_and_keyring()
+
+            # 2. Disk partitioning & formatting
+            self.progress.emit(12, "Partitioning & formatting disk...")
             if cfg["part_mode"] == "erase":
                 disk = cfg["disk"]
                 if not disk:
@@ -699,6 +759,7 @@ class InstallWorker(QThread):
                 self.run_cmd(["parted", "-s", disk, "set", "1", "esp", "on"])
                 self.run_cmd(["parted", "-s", disk, "mkpart", "CHOROS", "btrfs", "513MiB", "100%"])
                 self.run_cmd(["partprobe", disk])
+                self.run_cmd(["udevadm", "settle"])
                 subprocess.run(["sleep", "2"])
                 self.run_cmd(["mkfs.fat", "-F32", "-n", "EFI", efi_part])
                 self.run_cmd(["mkfs.btrfs", "-f", "-L", "CHOROS", root_part])
@@ -709,7 +770,8 @@ class InstallWorker(QThread):
                     raise RuntimeError("Select both existing EFI partition and ChorOS target partition.")
                 self.run_cmd(["mkfs.btrfs", "-f", "-L", "CHOROS", root_part])
 
-            self.progress.emit(20, "Creating Btrfs subvolumes & mounting...")
+            # 3. Btrfs subvolumes & mount
+            self.progress.emit(22, "Creating Btrfs subvolumes & mounting...")
             self.run_cmd(["mount", root_part, "/mnt"])
             for sv in ("@", "@home", "@cache", "@log"):
                 self.run_cmd(["btrfs", "subvolume", "create", f"/mnt/{sv}"])
@@ -724,7 +786,8 @@ class InstallWorker(QThread):
             self.run_cmd(["mount", "-o", f"{opts},subvol=@log", root_part, "/mnt/var/log"])
             self.run_cmd(["mount", efi_part, "/mnt/boot/efi"])
 
-            self.progress.emit(35, "Installing kernel, desktop, drivers & ChorOS packages...")
+            # 4. Install packages with live progress feedback (35% -> 72%)
+            self.progress.emit(35, "Downloading & installing ChorOS packages (this may take 5–15 min)...")
             pkgs = list(BASE_PACKAGES) + [cfg["browser"]]
             for k, _, _, p in DES:
                 if k == cfg["de"]:
@@ -736,11 +799,33 @@ class InstallWorker(QThread):
                 if cfg["apps"].get(k):
                     pkgs.extend(p)
             pkgs = list(dict.fromkeys(pkgs))
-            self.run_cmd(["pacstrap", "-K", "/mnt"] + pkgs)
 
-            self.progress.emit(72, "Configuring locale, keyboard layouts (Alt+Shift) & fstab...")
+            pac_state = {"pct": 35, "dl": 0, "inst": 0}
+            def on_pacstrap_line(line):
+                low = line.lower()
+                if "downloading" in low or "получение" in low or ".pkg.tar." in low:
+                    pac_state["dl"] += 1
+                    nxt = min(54, 35 + pac_state["dl"] // 12)
+                    if nxt > pac_state["pct"]:
+                        pac_state["pct"] = nxt
+                        self.progress.emit(nxt, f"Downloading packages... ({pac_state['dl']})")
+                elif "installing " in low or "установка " in low:
+                    pac_state["inst"] += 1
+                    nxt = min(71, 54 + pac_state["inst"] // 14)
+                    if nxt > pac_state["pct"]:
+                        pac_state["pct"] = nxt
+                        self.progress.emit(nxt, f"Installing packages... ({pac_state['inst']})")
+
+            self.run_cmd(["pacstrap", "-K", "/mnt"] + pkgs, on_line=on_pacstrap_line)
+
+            # 5. Copy pacman.conf, working mirrorlist & populate target keyrings
+            self.progress.emit(72, "Configuring mirrors, keyrings, locale, keyboard (Alt+Shift) & fstab...")
             Path("/mnt/etc/fstab").write_text(subprocess.check_output(["genfstab", "-U", "/mnt"], text=True))
             shutil.copy2("/etc/pacman.conf", "/mnt/etc/pacman.conf")
+            os.makedirs("/mnt/etc/pacman.d", exist_ok=True)
+            shutil.copy2("/etc/pacman.d/mirrorlist", "/mnt/etc/pacman.d/mirrorlist")
+            self.run_cmd(["pacman-key", "--populate", "archlinux", "cachyos"], chroot=True)
+
             Path("/mnt/etc/hostname").write_text(cfg["hostname"] + "\n")
             Path("/mnt/etc/hosts").write_text(
                 f"127.0.0.1 localhost\n::1 localhost\n127.0.1.1 {cfg['hostname']}.localdomain {cfg['hostname']}\n"
@@ -811,11 +896,14 @@ class InstallWorker(QThread):
             self.run_cmd(["mkinitcpio", "-P"], chroot=True)
             self.run_cmd(["/usr/local/bin/choros-setup-limine"], chroot=True)
 
+            subprocess.run(["sync"])
             self.progress.emit(100, TRANSLATIONS[cfg["lang"]]["done_b"])
             self.finished_ok.emit(True, TRANSLATIONS[cfg["lang"]]["done_b"])
         except Exception as e:
             self.log.emit(f"\n[ERROR] {e}")
             self.finished_ok.emit(False, str(e))
+        finally:
+            self.cleanup_mounts(target_disk)
 
 
 class ChorosInstaller(QMainWindow):
@@ -1399,8 +1487,9 @@ class ChorosInstaller(QMainWindow):
         self.inst_bar = QProgressBar()
         self.inst_bar.setRange(0, 100)
         lay.addWidget(self.inst_bar)
-        self.inst_log = QTextEdit(objectName="logView")
+        self.inst_log = QPlainTextEdit(objectName="logView")
         self.inst_log.setReadOnly(True)
+        self.inst_log.setMaximumBlockCount(1500)
         lay.addWidget(self.inst_log, 1)
         return w
 
@@ -1482,13 +1571,41 @@ class ChorosInstaller(QMainWindow):
             self.set_step(self.current_step + 1)
 
     def start_install(self):
+        self._installing = True
+        self._log_buf = []
+        self._log_timer = QTimer(self)
+        self._log_timer.setInterval(100)
+        self._log_timer.timeout.connect(self._flush_log)
+        self._log_timer.start()
+
         self.worker = InstallWorker(self.cfg)
         self.worker.progress.connect(lambda pct, txt: (self.inst_bar.setValue(pct), self.inst_stage.setText(txt)))
-        self.worker.log.connect(self.inst_log.append)
+        self.worker.log.connect(self._queue_log)
         self.worker.finished_ok.connect(self.on_install_done)
         self.worker.start()
 
+    def _queue_log(self, line):
+        self._log_buf.append(line)
+
+    def _flush_log(self):
+        if not self._log_buf:
+            return
+        chunk = "\n".join(self._log_buf)
+        self._log_buf.clear()
+        self.inst_log.appendPlainText(chunk)
+
+    def closeEvent(self, event):
+        if getattr(self, "_installing", False):
+            QMessageBox.warning(self, "ChorOS", "Installation is in progress — please wait until it finishes.")
+            event.ignore()
+            return
+        super().closeEvent(event)
+
     def on_install_done(self, ok, msg):
+        self._installing = False
+        if hasattr(self, "_log_timer"):
+            self._log_timer.stop()
+            self._flush_log()
         if ok:
             self.btn_next.setText(self.t("reboot"))
             self.btn_next.setEnabled(True)

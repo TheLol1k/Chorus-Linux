@@ -1,6 +1,6 @@
 pkgname=astra-lite-bin
 pkgver=1.1.2
-pkgrel=1
+pkgrel=2
 pkgdesc="Astra Lite — lightweight low-RAM edition of Astra Browser"
 arch=('x86_64')
 url="https://github.com/TheLol1k/Astra-Browser"
@@ -19,6 +19,8 @@ prepare() {
 package() {
   install -dm755 "${pkgdir}/opt/astra-lite"
   cp -a squashfs-root/. "${pkgdir}/opt/astra-lite/"
+  # Fix AppImage squashfs 0700 directory permissions so non-root users can run Astra Lite
+  chmod -R u+rwX,go+rX,go-w "${pkgdir}/opt/astra-lite"
 
   install -dm755 "${pkgdir}/usr/bin"
   cat > "${pkgdir}/usr/bin/astra-lite" <<'EOF'

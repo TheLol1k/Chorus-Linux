@@ -27,7 +27,9 @@ for pkg in "${CORE_PKGS[@]}"; do
   echo "==> Building ${pkg}..."
   (
     cd "${PKG_DIR}/${pkg}"
+    rm -f ./*.pkg.tar.zst
     makepkg -fc --nodeps --noconfirm
+    rm -f "${REPO_DIR}/${pkg}"-*.pkg.tar.zst
     cp -f ./*.pkg.tar.zst "${REPO_DIR}/"
   )
 done
@@ -37,7 +39,9 @@ if [ "${WITH_BROWSERS}" = true ]; then
     echo "==> Building ${pkg}..."
     (
       cd "${PKG_DIR}/${pkg}"
+      rm -f ./*.pkg.tar.zst
       makepkg -fc --nodeps --noconfirm
+      rm -f "${REPO_DIR}/${pkg}"-*.pkg.tar.zst
       cp -f ./*.pkg.tar.zst "${REPO_DIR}/"
     )
   done

@@ -1,14 +1,37 @@
 pkgname=choros-hyprland
-pkgver=1.0.0
+pkgver=1.2.0
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) default Hyprland + Noctalia Shell configuration"
 arch=('any')
 license=('MIT')
-depends=('hyprland' 'xdg-desktop-portal-hyprland' 'polkit-kde-agent' 'swaybg' 'grim' 'slurp' 'wl-clipboard')
-optdepends=('noctalia-shell: Noctalia desktop shell for Hyprland' 'alacritty: Default terminal')
+depends=('hyprland' 'noctalia' 'xdg-desktop-portal-hyprland' 'polkit-kde-agent' 'swaybg' 'grim' 'slurp' 'wl-clipboard' 'alacritty')
 
 package() {
-  install -dm755 "${pkgdir}/etc/skel/.config/hypr"
+  install -dm755 "${pkgdir}/etc/skel/.config/hypr" "${pkgdir}/usr/local/bin"
+
+  # Helper that reliably applies ChorOS 2K Dark wallpaper both to swaybg and Noctalia Shell
+  cat > "${pkgdir}/usr/local/bin/choros-apply-hypr-wallpaper" <<'HWP'
+#!/usr/bin/env bash
+WP="/usr/share/backgrounds/choros/default.jpg"
+[ -f "${WP}" ] || exit 0
+
+# Immediate Wayland wallpaper fallback via swaybg
+if command -v swaybg >/dev/null 2>&1; then
+  pkill -x swaybg 2>/dev/null || true
+  swaybg -i "${WP}" -m fill >/dev/null 2>&1 &
+fi
+
+# Wait for Noctalia daemon to come up and persist the ChorOS wallpaper inside Noctalia
+if command -v noctalia >/dev/null 2>&1; then
+  for _ in $(seq 1 15); do
+    if noctalia msg wallpaper-set "${WP}" >/dev/null 2>&1; then
+      break
+    fi
+    sleep 1
+  done
+fi
+HWP
+  chmod +x "${pkgdir}/usr/local/bin/choros-apply-hypr-wallpaper"
 
   cat > "${pkgdir}/etc/skel/.config/hypr/hyprland.conf" <<'EOF'
 # ==============================================================================
@@ -26,8 +49,8 @@ env = MOZ_ENABLE_WAYLAND,1
 
 # Autostart
 exec-once = /usr/lib/polkit-kde-authentication-agent-1
-exec-once = swaybg -i /usr/share/backgrounds/choros/default.jpg -m fill
-exec-once = sh -c 'command -v qs >/dev/null && qs -c noctalia-shell || (command -v noctalia-shell >/dev/null && noctalia-shell)'
+exec-once = noctalia -d
+exec-once = /usr/local/bin/choros-apply-hypr-wallpaper
 exec-once = /usr/local/bin/choros-update-checker
 
 # Input (RU / EN with Alt+Shift)
@@ -90,7 +113,7 @@ misc {
     disable_hyprland_logo = true
 }
 
-# Keybindings
+# Keybindings (supports both full-size and 60% keyboards)
 $mainMod = SUPER
 $terminal = alacritty
 $fileManager = dolphin
@@ -104,7 +127,7 @@ bind = $mainMod, E, exec, $fileManager
 bind = $mainMod, W, exec, /usr/local/bin/choros-open-browser
 bind = $mainMod, V, togglefloating,
 bind = $mainMod, F, fullscreen,
-bind = $mainMod, D, exec, sh -c 'command -v qs >/dev/null && qs -c noctalia-shell ipc call launcher toggle || wofi --show drun'
+bind = $mainMod, D, exec, sh -c 'noctalia msg panel-toggle launcher 2>/dev/null || wofi --show drun'
 bind = , Print, exec, sh -c 'grim -g "$(slurp)" - | wl-copy'
 
 # Focus movement
@@ -113,7 +136,7 @@ bind = $mainMod, right, movefocus, r
 bind = $mainMod, up, movefocus, u
 bind = $mainMod, down, movefocus, d
 
-# Workspaces 1..10 (10 workspaces for Hyprland + Noctalia)
+# Workspaces 1..10 (10 persistent workspaces for Hyprland + Noctalia)
 workspace = 1, persistent:true
 workspace = 2, persistent:true
 workspace = 3, persistent:true
