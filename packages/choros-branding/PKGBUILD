@@ -1,5 +1,5 @@
 pkgname=choros-branding
-pkgver=1.2.0
+pkgver=2.0.0
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) OS identity, logos, fastfetch config and pacman hook"
 arch=('any')
