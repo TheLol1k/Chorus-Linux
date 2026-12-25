@@ -1,5 +1,5 @@
 pkgname=choros-installer
-pkgver=1.2.3
+pkgver=1.2.4
 pkgrel=1
 pkgdesc="Native ChorOS (Chorus Linux) PyQt6 graphical OS installer"
 arch=('any')

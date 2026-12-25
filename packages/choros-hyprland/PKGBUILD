@@ -1,10 +1,10 @@
 pkgname=choros-hyprland
-pkgver=1.2.1
+pkgver=1.2.2
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) default Hyprland 0.57+ (Lua) + Noctalia Shell configuration"
 arch=('any')
 license=('MIT')
-depends=('hyprland' 'noctalia' 'xdg-desktop-portal-hyprland' 'polkit-kde-agent' 'swaybg' 'grim' 'slurp' 'wl-clipboard' 'alacritty')
+depends=('hyprland' 'noctalia' 'noctalia-greeter' 'xdg-desktop-portal-hyprland' 'polkit-kde-agent' 'swaybg' 'grim' 'slurp' 'wl-clipboard' 'alacritty')
 
 package() {
   install -dm755 "${pkgdir}/etc/skel/.config/hypr" "${pkgdir}/usr/local/bin"
@@ -152,6 +152,7 @@ hl.bind(mainMod .. " + W",      hl.dsp.exec_cmd(browser))
 hl.bind(mainMod .. " + V",      hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + F",      hl.dsp.window.fullscreen())
 hl.bind(mainMod .. " + D",      hl.dsp.exec_cmd("sh -c 'noctalia msg panel-toggle launcher 2>/dev/null || wofi --show drun'"))
+hl.bind("SUPER + Super_L",      hl.dsp.exec_cmd("sh -c 'noctalia msg panel-toggle launcher 2>/dev/null || wofi --show drun'"), { release = true })
 hl.bind("Print",                hl.dsp.exec_cmd("sh -c 'grim -g \"$(slurp)\" - | wl-copy'"))
 
 -- Focus movement

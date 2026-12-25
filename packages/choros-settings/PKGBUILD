@@ -1,5 +1,5 @@
 pkgname=choros-settings
-pkgver=1.2.0
+pkgver=1.2.1
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) post-install defaults, DE theming, default browser and CachyOS CPU repo optimizer"
 arch=('any')
@@ -579,13 +579,31 @@ cat > /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml <<'XF
 </channel>
 XFCE
 
-# 7. Enable appropriate Display Manager & core services
+# 7. Enable appropriate Display Manager (prefer Noctalia Greeter via greetd) & core services
 systemctl enable NetworkManager.service || true
 systemctl enable bluetooth.service || true
 systemctl enable cups.service || true
 systemctl enable ananicy-cpp.service 2>/dev/null || true
 
-if pacman -Qq gdm &>/dev/null && pacman -Qq gnome-shell &>/dev/null; then
+if pacman -Qq noctalia-greeter &>/dev/null && command -v noctalia-greeter-session &>/dev/null; then
+  echo "[ChorOS] Configuring Noctalia Greeter (greetd)..."
+  useradd -r -s /usr/bin/nologin -d /var/lib/noctalia-greeter greeter 2>/dev/null || true
+  usermod -aG video greeter 2>/dev/null || true
+  if [ -x /usr/share/noctalia-greeter/setup_greeter_system.sh ]; then
+    /usr/share/noctalia-greeter/setup_greeter_system.sh || true
+  fi
+  mkdir -p /etc/greetd
+  cat > /etc/greetd/config.toml <<'GREETD'
+[terminal]
+vt = 1
+
+[default_session]
+command = "/usr/bin/noctalia-greeter-session"
+user = "greeter"
+GREETD
+  systemctl disable sddm.service gdm.service 2>/dev/null || true
+  systemctl enable greetd.service || true
+elif pacman -Qq gdm &>/dev/null && pacman -Qq gnome-shell &>/dev/null; then
   systemctl enable gdm.service || true
 elif pacman -Qq sddm &>/dev/null; then
   systemctl enable sddm.service || true

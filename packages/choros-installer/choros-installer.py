@@ -511,14 +511,14 @@ BROWSERS = [
 ]
 
 DES = [
-    ("kde", "KDE Plasma", "Breeze Dark + ChorOS Start Icon (SDDM)",
-     ["plasma-meta", "sddm", "konsole", "kde-gtk-config", "breeze-gtk"]),
-    ("hyprland", "Hyprland + Noctalia", "Wayland tiling + Noctalia + 10 workspaces",
-     ["hyprland", "noctalia", "choros-hyprland", "xdg-desktop-portal-hyprland", "polkit-kde-agent", "swaybg", "grim", "slurp", "wl-clipboard", "wofi", "sddm"]),
-    ("gnome", "GNOME", "Clean dark UI (GDM)",
-     ["gnome", "gnome-tweaks", "gdm"]),
-    ("xfce", "Xfce", "Ultra-fast lightweight desktop (SDDM)",
-     ["xfce4", "xfce4-goodies", "sddm"]),
+    ("kde", "KDE Plasma", "Breeze Dark + ChorOS Start Icon (Noctalia Login)",
+     ["plasma-meta", "noctalia-greeter", "konsole", "kde-gtk-config", "breeze-gtk"]),
+    ("hyprland", "Hyprland + Noctalia", "Wayland tiling + Noctalia Shell & Login + 10 WS",
+     ["hyprland", "noctalia", "noctalia-greeter", "choros-hyprland", "xdg-desktop-portal-hyprland", "polkit-kde-agent", "swaybg", "grim", "slurp", "wl-clipboard", "wofi"]),
+    ("gnome", "GNOME", "Clean dark UI (Noctalia Login)",
+     ["gnome", "gnome-tweaks", "noctalia-greeter"]),
+    ("xfce", "Xfce", "Ultra-fast lightweight desktop (Noctalia Login)",
+     ["xfce4", "xfce4-goodies", "xorg-xinit", "noctalia-greeter"]),
 ]
 
 GPUS = [
