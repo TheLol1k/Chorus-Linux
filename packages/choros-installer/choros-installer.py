@@ -856,7 +856,12 @@ class InstallWorker(QThread):
             Path("/mnt/etc/skel/.config/kxkbrc").write_text(
                 f"[Layout]\nLayoutList={kb_list}\nOptions=grp:alt_shift_toggle\nResetOldOptions=true\nUse=true\n"
             )
-            # Hyprland keyboard config
+            # Hyprland 0.57+ Lua keyboard config (plus legacy .conf fallback)
+            hypr_lua = Path("/mnt/etc/skel/.config/hypr/hyprland.lua")
+            if hypr_lua.exists():
+                txt = hypr_lua.read_text()
+                txt = txt.replace('kb_layout    = "us,ru"', f'kb_layout    = "{kb_list}"')
+                hypr_lua.write_text(txt)
             hypr_cfg = Path("/mnt/etc/skel/.config/hypr/hyprland.conf")
             if hypr_cfg.exists():
                 txt = hypr_cfg.read_text()
