@@ -74,6 +74,7 @@ os-prober
 nano
 vim
 psmisc
+pciutils
 git
 curl
 wget

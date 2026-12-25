@@ -1,5 +1,5 @@
 pkgname=choros-limine-theme
-pkgver=1.0.0
+pkgver=1.2.0
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) Limine bootloader theme, dual-boot installer and kernel sync hook"
 arch=('any')
@@ -82,8 +82,8 @@ if [ "${ROOT_FSTYPE}" = "btrfs" ]; then
   fi
 fi
 
-# Enable Wayland DRM modeset automatically if NVIDIA driver is installed
-if pacman -Qq nvidia-open-dkms &>/dev/null || pacman -Qq nvidia-dkms &>/dev/null || pacman -Qq linux-cachyos-nvidia-open &>/dev/null; then
+# Enable Wayland DRM modeset automatically if any NVIDIA driver branch is installed
+if pacman -Qq nvidia-open-dkms &>/dev/null || pacman -Qq nvidia-580xx-dkms &>/dev/null || pacman -Qq nvidia-470xx-dkms &>/dev/null || pacman -Qq nvidia-dkms &>/dev/null || pacman -Qq linux-cachyos-nvidia-open &>/dev/null || pacman -Qq linux-cachyos-nvidia-580xx &>/dev/null; then
   KERNEL_OPTS="${KERNEL_OPTS} nvidia_drm.modeset=1 nvidia_drm.fbdev=1"
 fi
 

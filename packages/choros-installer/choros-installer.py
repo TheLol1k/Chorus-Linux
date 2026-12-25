@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import os
+import re
 import sys
 import json
 import shutil
@@ -10,7 +11,7 @@ from PyQt6.QtGui import QPixmap, QIcon
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QDialog, QWidget, QVBoxLayout, QHBoxLayout,
     QGridLayout, QLabel, QPushButton, QStackedWidget, QFrame, QLineEdit,
-    QComboBox, QProgressBar, QPlainTextEdit, QMessageBox, QScrollArea
+    QComboBox, QCompleter, QProgressBar, QPlainTextEdit, QMessageBox, QScrollArea
 )
 
 ASSETS_DIR = Path("/usr/share/choros/installer")
@@ -521,12 +522,37 @@ DES = [
 ]
 
 GPUS = [
-    ("nvidia", "NVIDIA (RTX / GTX)", "nvidia-open-dkms + Wayland modeset",
+    ("nvidia", "NVIDIA (RTX / GTX 16xx+)", "nvidia-open-dkms · Turing & newer",
      ["nvidia-open-dkms", "nvidia-utils", "lib32-nvidia-utils", "nvidia-settings"]),
+    ("nvidia-580xx", "NVIDIA Legacy (GTX 10xx / 9xx)", "nvidia-580xx-dkms · Pascal & Maxwell",
+     ["nvidia-580xx-dkms", "nvidia-580xx-utils", "lib32-nvidia-580xx-utils", "nvidia-580xx-settings"]),
+    ("nvidia-470xx", "NVIDIA Old (GTX 7xx / 6xx)", "nvidia-470xx-dkms · Kepler",
+     ["nvidia-470xx-dkms", "nvidia-470xx-utils", "lib32-nvidia-470xx-utils", "nvidia-470xx-settings"]),
     ("amd", "AMD Radeon", "Mesa + Vulkan RADV + lib32",
      ["mesa", "lib32-mesa", "vulkan-radeon", "lib32-vulkan-radeon", "xf86-video-amdgpu"]),
     ("intel", "Intel / VM", "Mesa + Vulkan Intel",
      ["mesa", "lib32-mesa", "vulkan-intel", "lib32-vulkan-intel"]),
+]
+
+DEFAULT_TZ_BY_LANG = {
+    "ru": "Europe/Moscow",
+    "uk": "Europe/Kyiv",
+    "de": "Europe/Berlin",
+    "fr": "Europe/Paris",
+    "es": "Europe/Madrid",
+    "pl": "Europe/Warsaw",
+    "tr": "Europe/Istanbul",
+    "en": "UTC",
+}
+
+FALLBACK_TIMEZONES = [
+    "UTC", "Europe/Moscow", "Europe/Samara", "Asia/Yekaterinburg", "Asia/Novosibirsk",
+    "Asia/Vladivostok", "Europe/Minsk", "Europe/Kyiv", "Asia/Almaty", "Asia/Tashkent",
+    "Asia/Tbilisi", "Asia/Yerevan", "Asia/Baku", "Europe/London", "Europe/Berlin",
+    "Europe/Paris", "Europe/Madrid", "Europe/Warsaw", "Europe/Istanbul", "Europe/Rome",
+    "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles",
+    "America/Toronto", "America/Sao_Paulo", "Asia/Dubai", "Asia/Kolkata", "Asia/Bangkok",
+    "Asia/Singapore", "Asia/Tokyo", "Asia/Seoul", "Asia/Shanghai", "Australia/Sydney",
 ]
 
 OPTIONAL_APPS = [
@@ -545,13 +571,69 @@ BASE_PACKAGES = [
     "networkmanager", "bluez", "bluez-utils", "wireless-regdb",
     "pipewire", "pipewire-alsa", "pipewire-pulse", "pipewire-jack", "wireplumber",
     "sof-firmware", "cups", "btrfs-progs", "ntfs-3g", "exfatprogs", "dosfstools",
-    "os-prober", "gvfs", "udisks2", "psmisc", "xorg-xrandr",
+    "os-prober", "gvfs", "udisks2", "psmisc", "pciutils", "xorg-xrandr",
     "alacritty", "libnotify", "python", "nano", "vim", "mousepad", "kcalc", "kolourpaint",
     "dolphin", "gparted", "gwenview", "vlc", "ark", "okular", "spectacle",
     "7zip", "unrar", "unzip", "zip", "fastfetch", "btop", "git", "curl", "wget",
     "sudo", "xdg-user-dirs", "noto-fonts", "noto-fonts-cjk", "noto-fonts-emoji",
     "ttf-jetbrains-mono-nerd", "ttf-dejavu", "ttf-liberation", "inter-font"
 ]
+
+
+def load_timezones():
+    tzs = set()
+    tab = Path("/usr/share/zoneinfo/zone1970.tab")
+    if tab.exists():
+        for line in tab.read_text(errors="ignore").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split("\t")
+            if len(parts) >= 3 and Path("/usr/share/zoneinfo", parts[2]).is_file():
+                tzs.add(parts[2])
+    if not tzs:
+        tzs.update(FALLBACK_TIMEZONES)
+    tzs.add("UTC")
+    return sorted(tzs)
+
+
+def detect_gpu():
+    """Auto-detect GPU in Live ISO via lspci and return (driver_key, human_label)."""
+    try:
+        out = subprocess.check_output(["lspci"], text=True, stderr=subprocess.DEVNULL)
+    except Exception:
+        return ("intel", "Unknown GPU")
+
+    gpus = []
+    for line in out.splitlines():
+        if re.search(r"(VGA compatible controller|3D controller|Display controller):", line, re.I):
+            desc = line.split(":", 2)[-1].strip()
+            gpus.append(desc)
+
+    if not gpus:
+        return ("intel", "Generic / VM")
+
+    # Prefer discrete NVIDIA or AMD GPU on hybrid laptops
+    def classify_nvidia(name):
+        up = name.upper()
+        # Modern Turing+ (RTX 20xx–50xx, GTX 16xx, TU/GA/AD/GB, RTX A/Ada/Blackwell, MX450/550/570, T400/T600/T1000)
+        if re.search(r"\b(RTX|GTX\s*16\d\d|MX[45]\d\d|T[46]00|T1000|TU\d\d\d|GA\d\d\d|AD\d\d\d|GB\d\d\d)\b", up):
+            return "nvidia"
+        # Pascal & Maxwell (GTX 10xx, GTX 9xx, GTX 750/745, GT 1030, MX110–350, GP/GM chips, Quadro P/M)
+        if re.search(r"\b(GTX\s*10\d\d|GT\s*1030|GTX\s*9\d\d|GTX\s*750|GTX\s*745|MX[123]\d\d|GP\d\d\d|GM\d\d\d|QUADRO\s*[PM])\b", up):
+            return "nvidia-580xx"
+        # Kepler (GTX 7xx except 750/745, GTX 6xx, GT 7xx/6xx, GK chips)
+        if re.search(r"\b(GTX\s*[67]\d\d|GT\s*[67]\d\d|GK\d\d\d|QUADRO\s*K)\b", up):
+            return "nvidia-470xx"
+        return "nvidia"
+
+    for g in gpus:
+        if "NVIDIA" in g.upper():
+            return (classify_nvidia(g), g)
+    for g in gpus:
+        if re.search(r"AMD|ATI|RADEON", g, re.I):
+            return ("amd", g)
+    return ("intel", gpus[0])
 
 
 def detect_disks():
@@ -831,12 +913,15 @@ class InstallWorker(QThread):
                 f"127.0.0.1 localhost\n::1 localhost\n127.0.1.1 {cfg['hostname']}.localdomain {cfg['hostname']}\n"
             )
 
-            # Locale
+            # Locale & Timezone
             locale_str = dict((c, loc) for c, _, loc, _, _ in LANGUAGES).get(cfg["lang"], "en_US.UTF-8")
             Path("/mnt/etc/locale.gen").write_text(f"en_US.UTF-8 UTF-8\n{locale_str} UTF-8\n")
             Path("/mnt/etc/locale.conf").write_text(f"LANG={locale_str}\n")
             self.run_cmd(["locale-gen"], chroot=True)
-            self.run_cmd(["ln", "-sf", "/usr/share/zoneinfo/Europe/Moscow", "/etc/localtime"], chroot=True)
+            tz = cfg.get("timezone") or "UTC"
+            if not Path("/mnt/usr/share/zoneinfo", tz).is_file():
+                tz = "UTC"
+            self.run_cmd(["ln", "-sf", f"/usr/share/zoneinfo/{tz}", "/etc/localtime"], chroot=True)
             self.run_cmd(["hwclock", "--systohc"], chroot=True)
 
             # Keyboard layouts (always Alt+Shift toggle)
@@ -922,9 +1007,15 @@ class ChorosInstaller(QMainWindow):
 
         lang_meta = dict((c, (kb1, kb2)) for c, _, _, kb1, kb2 in LANGUAGES)
         def_kb1, def_kb2 = lang_meta.get(initial_lang, ("us", "ru"))
+        self._detected_gpu_key, self._detected_gpu_name = detect_gpu()
+        self._timezones = load_timezones()
+        def_tz = DEFAULT_TZ_BY_LANG.get(initial_lang, "UTC")
+        if def_tz not in self._timezones:
+            def_tz = "UTC"
 
         self.cfg = {
             "lang": initial_lang,
+            "timezone": def_tz,
             "kb1": def_kb1,
             "kb2": def_kb2,
             "part_mode": "erase",
@@ -933,7 +1024,7 @@ class ChorosInstaller(QMainWindow):
             "root_part": "",
             "browser": "astra-browser-bin",
             "de": "kde",
-            "gpu": "amd",
+            "gpu": self._detected_gpu_key,
             "apps": {k: default for k, _, _, default in OPTIONAL_APPS},
             "username": "user",
             "hostname": "choros-pc",
@@ -1034,6 +1125,11 @@ class ChorosInstaller(QMainWindow):
         if code and code != self.cfg["lang"]:
             self.apply_language(code, sync_combos=True)
 
+    def on_tz_changed(self, text):
+        tz = text.strip()
+        if tz in self._timezones:
+            self.cfg["timezone"] = tz
+
     def apply_language(self, code, sync_combos=False):
         self.cfg["lang"] = code
         t = TRANSLATIONS.get(code, TRANSLATIONS["en"])
@@ -1118,6 +1214,24 @@ class ChorosInstaller(QMainWindow):
             self.lang_combo.addItem(f"{label} ({loc})", c)
         self.lang_combo.currentIndexChanged.connect(self.on_welcome_lang_changed)
         lb.addWidget(self.lang_combo)
+
+        lb.addSpacing(8)
+        self.lbl_tz_sec = QLabel("TIMEZONE / ЧАСОВОЙ ПОЯС", objectName="sectionLabel")
+        lb.addWidget(self.lbl_tz_sec)
+        self.tz_combo = QComboBox()
+        self.tz_combo.setEditable(True)
+        self.tz_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        for tz in self._timezones:
+            self.tz_combo.addItem(tz, tz)
+        comp = QCompleter(self._timezones, self.tz_combo)
+        comp.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        comp.setFilterMode(Qt.MatchFlag.MatchContains)
+        self.tz_combo.setCompleter(comp)
+        tz_idx = self.tz_combo.findText(self.cfg["timezone"])
+        if tz_idx >= 0:
+            self.tz_combo.setCurrentIndex(tz_idx)
+        self.tz_combo.currentTextChanged.connect(self.on_tz_changed)
+        lb.addWidget(self.tz_combo)
         lb.addStretch()
         row.addWidget(lang_box, 1)
 
@@ -1349,18 +1463,25 @@ class ChorosInstaller(QMainWindow):
         de_split.addWidget(self.de_preview, 6)
         lay.addLayout(de_split)
 
+        gpu_hdr = QHBoxLayout()
         self.lbl_gpu_sec = QLabel("", objectName="sectionLabel")
-        lay.addWidget(self.lbl_gpu_sec)
-        gpu_row = QHBoxLayout()
-        gpu_row.setSpacing(8)
+        gpu_hdr.addWidget(self.lbl_gpu_sec)
+        gpu_hdr.addStretch()
+        short_gpu = (self._detected_gpu_name[:52] + "…") if len(self._detected_gpu_name) > 54 else self._detected_gpu_name
+        self.lbl_gpu_det = QLabel(f"✓ Auto-detected: {short_gpu}", styleSheet="color: #00f5d4; font-size: 11px; font-weight: 600;")
+        gpu_hdr.addWidget(self.lbl_gpu_det)
+        lay.addLayout(gpu_hdr)
+
+        gpu_grid = QGridLayout()
+        gpu_grid.setSpacing(8)
         self.gpu_btns = {}
-        for k, name, desc, _ in GPUS:
+        for i, (k, name, desc, _) in enumerate(GPUS):
             btn = QPushButton(f"{name}\n{desc}", objectName="card")
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(lambda _, key=k: self.select_gpu(key))
-            gpu_row.addWidget(btn)
+            gpu_grid.addWidget(btn, i // 3, i % 3)
             self.gpu_btns[k] = btn
-        lay.addLayout(gpu_row)
+        lay.addLayout(gpu_grid)
 
         self.lbl_apps_sec = QLabel("", objectName="sectionLabel")
         lay.addWidget(self.lbl_apps_sec)
@@ -1386,7 +1507,7 @@ class ChorosInstaller(QMainWindow):
         lay.addStretch()
 
         self.select_de("kde")
-        self.select_gpu("amd")
+        self.select_gpu(self._detected_gpu_key)
         self.refresh_apps()
         scroll.setWidget(w)
         return scroll
@@ -1515,7 +1636,7 @@ class ChorosInstaller(QMainWindow):
         disk_txt = f"Erase {self.cfg['disk']} (Btrfs)" if self.cfg["part_mode"] == "erase" else f"Dual-boot: EFI={self.cfg['efi_part']}, Root={self.cfg['root_part']} (Btrfs)"
 
         self.summary_label.setText(
-            f"<b>Language:</b> {lang_name} · <b>Keyboard:</b> {kb_str}<br>"
+            f"<b>Language:</b> {lang_name} · <b>Timezone:</b> {self.cfg['timezone']} · <b>Keyboard:</b> {kb_str}<br>"
             f"<b>Disk:</b> {disk_txt}<br>"
             f"<b>Desktop:</b> <span style='color:#00f5d4'>{de_name}</span><br>"
             f"<b>GPU Driver:</b> <span style='color:#34d399'>{gpu_name}</span><br>"
