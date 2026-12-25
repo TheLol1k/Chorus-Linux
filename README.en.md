@@ -33,11 +33,11 @@
 ## Features
 
 * **Arch Linux + CachyOS Performance:** Official `core`, `extra`, `multilib` repositories, `linux-cachyos` kernel, `cachyos-settings` / `ananicy-cpp`, automatic `cachyos-v3` CPU optimization on install, and **`yay`** preinstalled for AUR.
-* **Custom Native Installer (`choros-installer`, 2 GB RAM minimum):** Ultra-light **Xfce4** Live ISO (~320 MB RAM) with PyQt6 dark UI, `Inter` font, 8 languages, keyboard layout selector (`Alt+Shift`), browser homepage previews, clean Btrfs install, and safe **Windows 11 dual-boot** support.
-* **Themed Limine Bootloader:** Custom ChorOS dark theme, automatic kernel sync hook on updates, and automatic **Windows 11** detection via `efi_chainload`.
-* **Hardware Drivers Out of the Box:** Selectable GPU drivers in the installer (**NVIDIA** `nvidia-open-dkms` with automatic `nvidia_drm.modeset=1` for Wayland, **AMD** `vulkan-radeon`, **Intel / VM**) plus microcode, Wi-Fi, Bluetooth, PipeWire, and NTFS/exFAT/Btrfs.
+* **Custom Native Installer (`choros-installer`, 2 GB RAM minimum):** Ultra-light **Xfce4** Live ISO (~320 MB RAM) with PyQt6 dark UI, `Inter` font, 8 languages, 313 worldwide timezones, keyboard layout selector (`Alt+Shift`), automatic GPU detection, browser homepage previews, clean Btrfs install, and safe **Windows 11 dual-boot** support.
+* **Themed Limine Bootloader (UEFI + Legacy BIOS):** Custom ChorOS dark theme, automatic kernel sync hook on updates, full Legacy BIOS (`limine bios-install`) support, and automatic **Windows 11** detection via `efi_chainload`.
+* **Hardware Drivers Out of the Box:** Auto-detected & selectable GPU drivers in the installer (**NVIDIA** `nvidia-open-dkms` for GTX 16xx/RTX, `nvidia-580xx-dkms` for GTX 10xx/9xx, `nvidia-470xx-dkms` for GTX 7xx/6xx with automatic `nvidia_drm.modeset=1`, **AMD** `vulkan-radeon`, **Intel / VM**) plus microcode, Wi-Fi, Bluetooth, PipeWire, and NTFS/exFAT/Btrfs.
 * **Non-Intrusive OTA Updates:** Checks GitHub Releases on startup, shows what changed, and offers an optional **Update Now** button (`choros-update`) without ever forcing updates or wiping user data.
-* **Unified Global Keybindings (all 4 DEs):** `Win + W` (default browser), `Win + E` (Dolphin), ``Win + ` `` (semi-transparent Alacritty), `Win + Q` / `Alt + F4` (close window), plus 10 persistent workspaces (`Win + 1..9, 0`) on Hyprland + Noctalia.
+* **Unified Global Keybindings (all 4 DEs):** `Win + W` (default browser), `Win + E` (Dolphin), ``Win + ` `` / `Win + Enter` (semi-transparent Alacritty), `Win + Q` / `Alt + F4` (close window), plus 10 persistent workspaces (`Win + 1..9, 0`) on Hyprland + Noctalia.
 
 ---
 
@@ -47,8 +47,9 @@
 | :--- | :--- | :--- |
 | **CPU** | 64-bit `x86_64` (2 cores) | `x86-64-v3` (4+ cores, auto CachyOS optimization) |
 | **RAM** | **2 GB** | 4–8 GB or more |
-| **Storage** | 20 GB | 40+ GB (SSD / NVMe) |
-| **Firmware** | UEFI (recommended) or BIOS | UEFI (for Windows 11 Dual-boot) |
+| **Storage** | **15 GB** | **32+ GB** (SSD / NVMe, Btrfs) |
+| **GPU** | **NVIDIA GTX 600+** or any **AMD Radeon** (or Intel) | **NVIDIA GTX 900+ / RTX** or **AMD Radeon RX 400 / 500 / 5000+** (Vulkan RADV) |
+| **Firmware** | UEFI or Legacy BIOS | UEFI (for Windows 11 Dual-boot) |
 | **Internet** | Required during installation (online installer) | Stable broadband |
 
 ---
