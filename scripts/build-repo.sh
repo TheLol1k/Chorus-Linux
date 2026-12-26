@@ -20,6 +20,7 @@ CORE_PKGS=(
   choros-limine-theme
   choros-hyprland
   choros-settings
+  choros-welcome
   choros-installer
 )
 

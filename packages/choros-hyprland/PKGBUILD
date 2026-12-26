@@ -1,5 +1,5 @@
 pkgname=choros-hyprland
-pkgver=1.2.4
+pkgver=1.2.5
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) default Hyprland 0.57+ (Lua) + Noctalia Shell configuration"
 arch=('any')
@@ -161,6 +161,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("/usr/lib/polkit-kde-authentication-agent-1")
     hl.exec_cmd("noctalia -d")
     hl.exec_cmd("/usr/local/bin/choros-apply-hypr-wallpaper")
+    hl.exec_cmd("/usr/bin/choros-welcome --autostart")
     hl.exec_cmd("/usr/local/bin/choros-update-checker")
 end)
 
@@ -248,6 +249,7 @@ hl.bind(mainMod .. " + V",      hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + F",      hl.dsp.window.fullscreen())
 hl.bind(mainMod .. " + D",      hl.dsp.exec_cmd("sh -c 'noctalia msg panel-toggle launcher 2>/dev/null || wofi --show drun'"))
 hl.bind("SUPER + Super_L",      hl.dsp.exec_cmd("sh -c 'noctalia msg panel-toggle launcher 2>/dev/null || wofi --show drun'"), { release = true })
+hl.bind(mainMod .. " + F1",     hl.dsp.exec_cmd("choros-welcome"))
 hl.bind("Print",                hl.dsp.exec_cmd("sh -c 'grim -g \"$(slurp)\" - | wl-copy'"))
 
 -- Focus movement

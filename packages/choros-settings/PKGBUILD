@@ -1,5 +1,5 @@
 pkgname=choros-settings
-pkgver=1.2.4
+pkgver=1.2.5
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) post-install defaults, DE theming, default browser and CachyOS CPU repo optimizer"
 arch=('any')
@@ -455,7 +455,7 @@ picture-options='zoom'
 exec='alacritty'
 
 [org/gnome/settings-daemon/plugins/media-keys]
-custom-keybindings=['/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-browser/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-dolphin/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-terminal/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-terminal-return/']
+custom-keybindings=['/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-browser/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-dolphin/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-terminal/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-terminal-return/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-welcome/']
 
 [org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-browser]
 binding='<Super>w'
@@ -476,6 +476,11 @@ name='Alacritty Terminal'
 binding='<Super>Return'
 command='alacritty'
 name='Alacritty Terminal (60% Keyboard)'
+
+[org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/choros-welcome]
+binding='<Super>F1'
+command='/usr/bin/choros-welcome'
+name='ChorOS First Start Guide'
 
 [org/gnome/desktop/wm/keybindings]
 close=['<Alt>F4', '<Super>q']
@@ -613,6 +618,9 @@ _launch=Meta+W
 
 [services][org.kde.dolphin.desktop]
 _launch=Meta+E
+
+[services][choros-welcome.desktop]
+_launch=Meta+F1
 KSHORT
 
 # 6. Configure default dark monochrome theme, polkit agent, wallpaper, Alacritty & shortcuts for Xfce
@@ -652,6 +660,7 @@ cat > /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcut
       <property name="&lt;Super&gt;e" type="string" value="dolphin"/>
       <property name="&lt;Super&gt;grave" type="string" value="alacritty"/>
       <property name="&lt;Super&gt;Return" type="string" value="alacritty"/>
+      <property name="&lt;Super&gt;F1" type="string" value="/usr/bin/choros-welcome"/>
     </property>
   </property>
   <property name="xfwm4" type="empty">
