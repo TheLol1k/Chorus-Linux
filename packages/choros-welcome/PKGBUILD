@@ -1,16 +1,15 @@
 pkgname=choros-welcome
-pkgver=3.0.1
+pkgver=4.0.0
 pkgrel=1
-pkgdesc="ChorOS (Chorus Linux) adaptive First Start Guide & Desktop Setup Hub (GTK4/libadwaita Glass Edition)"
+pkgdesc="ChorOS (Chorus Linux) fullscreen First Start Guide & Desktop Customizer (GTK4/libadwaita)"
 arch=('any')
 license=('MIT')
-depends=('python' 'python-gobject' 'python-cairo' 'gtk4' 'libadwaita')
+depends=('python' 'python-gobject' 'python-cairo' 'python-pillow' 'gtk4' 'libadwaita')
 source=('choros-welcome.py')
 sha256sums=('SKIP')
 
 package() {
   install -Dm755 "${srcdir}/choros-welcome.py" "${pkgdir}/usr/bin/choros-welcome"
-
   install -dm755 "${pkgdir}/usr/share/applications" "${pkgdir}/etc/xdg/autostart"
 
   cat > "${pkgdir}/usr/share/applications/choros-welcome.desktop" <<'DESK'
@@ -19,14 +18,29 @@ Type=Application
 Name=Гид по ChorOS
 Name[en]=ChorOS First Start Guide
 GenericName=First Start Guide
-Comment=Настройка обоев, темы, панели и горячих клавиш ChorOS
-Comment[en]=Configure ChorOS 2K wallpapers, theme, bar layout and keybindings
+Comment=Мастер первого запуска ChorOS: обои, цвета, панель, виджеты и клавиши
+Comment[en]=ChorOS First Start Guide: wallpapers, colors, bar, widgets and shortcuts
 Exec=/usr/bin/choros-welcome
 Icon=choros-logo-white
 Terminal=false
 Categories=System;Settings;
 StartupWMClass=org.choros.Welcome
 DESK
+
+  cat > "${pkgdir}/usr/share/applications/choros-customizer.desktop" <<'CUST'
+[Desktop Entry]
+Type=Application
+Name=Кастомизатор ChorOS
+Name[en]=ChorOS Desktop Customizer
+GenericName=Desktop Customizer
+Comment=Живая кастомизация обоев, палитры, панели, дока, виджетов и стекла рабочего стола
+Comment[en]=Live customizer for wallpapers, palette, bar, dock, widgets and glass effects
+Exec=/usr/bin/choros-welcome --customizer
+Icon=choros-logo-white
+Terminal=false
+Categories=System;Settings;DesktopSettings;
+StartupWMClass=org.choros.Welcome
+CUST
 
   cat > "${pkgdir}/etc/xdg/autostart/choros-welcome.desktop" <<'AUTO'
 [Desktop Entry]

@@ -611,7 +611,7 @@ BASE_PACKAGES = [
     "cachyos-v3-mirrorlist", "cachyos-settings", "ananicy-cpp", "yay",
     "limine", "efibootmgr", "choros-branding", "choros-wallpapers",
     "choros-limine-theme", "choros-settings", "choros-welcome",
-    "python-gobject", "python-cairo", "gtk4", "libadwaita",
+    "python-gobject", "python-cairo", "python-pillow", "gtk4", "libadwaita",
     "networkmanager", "bluez", "bluez-utils", "wireless-regdb",
     "pipewire", "pipewire-alsa", "pipewire-pulse", "pipewire-jack", "wireplumber",
     "sof-firmware", "cups", "btrfs-progs", "ntfs-3g", "exfatprogs", "dosfstools",

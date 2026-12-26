@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """
-ChorOS (Chorus Linux) — First Start Guide v3.0 (Glass Monolith Edition)
-Ultra-clean translucent frosted-glass GTK4 + libadwaita onboarding with:
-- Real compositor transparency & Hyprland Kawase blur
-- 60fps Cairo cursor spotlight + harmonic acoustic ribbons + rotating emblem aura
-- Left VisionOS-style glass rail + smooth spring/cubic transitions
-- Full-bleed 2K wallpaper cinema stage + filmstrip
-- Live 2K-backed Alacritty glass preview & interactive DE-adaptive Bar Studio
-- Backlit 3D mechanical keycap trainer with live key readout
+ChorOS (Chorus Linux) — First Start Guide & Desktop Customizer (v4.0)
+Fullscreen translucent editorial onboarding & live desktop customizer inspired by Saltator:
+- Fullscreen edge-to-edge live wallpaper backdrop with subtle floating motes & dark glass scrim
+- Real-time dominant accent color extraction from any selected wallpaper
+- 5 crisp horizontal top progress segments
+- Adaptive Bar & Dock Studio + Desktop Widgets & Compositor Customizer for Hyprland, KDE, GNOME & Xfce
+- Minimal monospace Keys-to-Know editorial overlay with live keyboard highlight
 """
 import argparse
+import colorsys
 import math
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -37,23 +38,15 @@ LOGO_CANDIDATES = [
 ]
 
 WALLPAPERS = [
-    ("choros-dark.jpg", "ChorOS Dark", "Фирменный чёрный 2K", "Signature dark 2K"),
-    ("choros-waves.jpg", "Neon Waves", "Неоновые волны 2K", "Neon waves 2K"),
-    ("choros-mountains.jpg", "Mountains", "Минимализм гор 2K", "Minimal mountains 2K"),
-    ("choros-synthwave.jpg", "Synthwave", "Ретро-волна 2K", "Retro synthwave 2K"),
-    ("choros-light.jpg", "Light Minimal", "Светлый минимал 2K", "Clean light 2K"),
+    ("choros-dark.jpg", "ChorOS Dark", "#e6eaf2"),
+    ("choros-waves.jpg", "Neon Waves", "#86e8e0"),
+    ("choros-mountains.jpg", "Mountains", "#a9c5f2"),
+    ("choros-synthwave.jpg", "Synthwave", "#e3a6f5"),
+    ("choros-light.jpg", "Light Minimal", "#ebe8e0"),
 ]
 
 STATE_DIR = Path.home() / ".local" / "state" / "choros"
 DONE_FLAG = STATE_DIR / "welcome-done"
-
-SCHEME_RGB = {
-    "m3-monochrome": (0.95, 0.96, 1.00),
-    "m3-tonal-spot": (0.28, 0.78, 0.98),
-    "vibrant":       (0.72, 0.42, 0.98),
-    "soft":          (0.22, 0.86, 0.76),
-    "muted":         (0.62, 0.70, 0.82),
-}
 
 
 def find_logo() -> Path | None:
@@ -63,12 +56,48 @@ def find_logo() -> Path | None:
     return None
 
 
-def find_wallpaper(filename: str) -> Path | None:
+def find_wallpaper(name_or_path: str) -> Path | None:
+    cand = Path(name_or_path)
+    if cand.is_absolute() and cand.exists():
+        return cand
     for d in WALLPAPER_DIRS:
-        p = d / filename
+        p = d / name_or_path
         if p.exists():
             return p
     return None
+
+
+def extract_accent_hex(path: Path | None, fallback: str = "#e6eaf2") -> str:
+    """Extract a clean, luminous pastel accent color from a wallpaper image."""
+    if not path or not path.exists():
+        return fallback
+    try:
+        from PIL import Image
+        img = Image.open(path).convert("RGB").resize((48, 27))
+        pixels = list(img.getdata())
+        best_score = -1.0
+        best_hsv = None
+        for r, g, b in pixels:
+            h, s, v = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+            score = s * (0.4 + 0.6 * v)
+            if v > 0.14 and score > best_score:
+                best_score = score
+                best_hsv = (h, s, v)
+        if not best_hsv or best_hsv[1] < 0.09:
+            return fallback
+        h, s, _ = best_hsv
+        # Soft pastel editorial tone like Saltator (high lightness, refined saturation)
+        r, g, b = colorsys.hsv_to_rgb(h, min(0.42, max(0.24, s * 0.58)), 0.94)
+        return f"#{int(r * 255):02x}{int(g * 255):02x}{int(b * 255):02x}"
+    except Exception:
+        return fallback
+
+
+def hex_to_rgb01(hx: str) -> tuple[float, float, float]:
+    hx = hx.lstrip("#")
+    if len(hx) != 6:
+        return (0.90, 0.92, 0.95)
+    return (int(hx[0:2], 16) / 255.0, int(hx[2:4], 16) / 255.0, int(hx[4:6], 16) / 255.0)
 
 
 def detect_de(override: str | None = None) -> str:
@@ -98,27 +127,16 @@ def detect_lang() -> str:
 
 
 def get_sys_info() -> dict:
-    kernel = "chorus"
-    try:
-        kernel = subprocess.check_output(["uname", "-r"], text=True).strip()
-    except Exception:
-        pass
-    version = "v2.5.0"
-    vf = Path("/etc/choros/version")
-    if vf.exists():
-        version = vf.read_text(errors="ignore").strip() or version
     browser = "Astra Browser"
     bf = Path("/etc/choros/browser")
     if bf.exists():
         b = bf.read_text(errors="ignore").strip()
-        bmap = {
-            "astra-browser": "Astra Browser",
-            "astra-lite": "Astra Lite",
-            "floria": "Floria Browser",
-            "firefox": "Mozilla Firefox",
-        }
-        browser = bmap.get(b, b or browser)
-    return {"kernel": kernel, "version": version, "browser": browser}
+        browser = {"astra-browser": "Astra Browser", "astra-lite": "Astra Lite", "floria": "Floria Browser", "firefox": "Firefox"}.get(b, b or browser)
+    version = "2.5.0"
+    vf = Path("/etc/choros/version")
+    if vf.exists():
+        version = vf.read_text(errors="ignore").strip().lstrip("v") or version
+    return {"browser": browser, "version": version}
 
 
 def run_bg(cmd: list[str]) -> None:
@@ -130,8 +148,7 @@ def run_bg(cmd: list[str]) -> None:
 
 def run_sync(cmd: list[str]) -> bool:
     try:
-        res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8)
-        return res.returncode == 0
+        return subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8).returncode == 0
     except Exception:
         return False
 
@@ -163,137 +180,169 @@ def apply_wallpaper(de: str, path: Path) -> bool:
             run_sync(["gsettings", "set", "org.gnome.desktop.background", "picture-uri-dark", uri])
             run_sync(["gsettings", "set", "org.gnome.desktop.screensaver", "picture-uri", uri])
             return True
-        return False
-    if de == "xfce":
-        if cmd_exists("xfconf-query"):
-            try:
-                props = subprocess.check_output(["xfconf-query", "-c", "xfce4-desktop", "-l"], text=True).splitlines()
-                mons = set(["monitor0", "monitorVirtual-1"])
-                for line in props:
-                    m = re.match(r"^/backdrop/screen0/(monitor[^/]+)/", line)
-                    if m:
-                        mons.add(m.group(1))
-                    if line.endswith("last-image"):
-                        run_sync(["xfconf-query", "-c", "xfce4-desktop", "-p", line, "-s", p])
-                if cmd_exists("xrandr"):
-                    for ln in subprocess.check_output(["xrandr", "--query"], text=True).splitlines():
-                        if " connected" in ln:
-                            mons.add("monitor" + ln.split()[0])
-                for mon in mons:
-                    for ws in ("workspace0", "workspace1", "workspace2", "workspace3"):
-                        run_sync(["xfconf-query", "-c", "xfce4-desktop", "-p", f"/backdrop/screen0/{mon}/{ws}/last-image", "-n", "-t", "string", "-s", p])
-                        run_sync(["xfconf-query", "-c", "xfce4-desktop", "-p", f"/backdrop/screen0/{mon}/{ws}/image-style", "-n", "-t", "int", "-s", "5"])
-                return True
-            except Exception:
-                return False
+    if de == "xfce" and cmd_exists("xfconf-query"):
+        try:
+            props = subprocess.check_output(["xfconf-query", "-c", "xfce4-desktop", "-l"], text=True).splitlines()
+            mons = {"monitor0", "monitorVirtual-1"}
+            for ln in props:
+                m = re.match(r"^/backdrop/screen0/(monitor[^/]+)/", ln)
+                if m:
+                    mons.add(m.group(1))
+                if ln.endswith("last-image"):
+                    run_sync(["xfconf-query", "-c", "xfce4-desktop", "-p", ln, "-s", p])
+            if cmd_exists("xrandr"):
+                for ln in subprocess.check_output(["xrandr", "--query"], text=True).splitlines():
+                    if " connected" in ln:
+                        mons.add("monitor" + ln.split()[0])
+            for mon in mons:
+                for ws in ("workspace0", "workspace1", "workspace2", "workspace3"):
+                    run_sync(["xfconf-query", "-c", "xfce4-desktop", "-p", f"/backdrop/screen0/{mon}/{ws}/last-image", "-n", "-t", "string", "-s", p])
+                    run_sync(["xfconf-query", "-c", "xfce4-desktop", "-p", f"/backdrop/screen0/{mon}/{ws}/image-style", "-n", "-t", "int", "-s", "5"])
+            return True
+        except Exception:
+            return False
     return False
 
 
-def apply_theme(de: str, mode: str, scheme: str) -> bool:
-    if de == "hyprland":
-        if cmd_exists("noctalia"):
-            run_sync(["noctalia", "msg", "theme-mode-set", mode])
-            run_sync(["noctalia", "msg", "color-scheme-set", "wallpaper", scheme])
-            run_bg(["noctalia", "msg", "greeter-sync"])
-            return True
-        return False
+def apply_color_mode(de: str, dark_mode: str, color_mode: str) -> bool:
+    """color_mode: 'mono' | 'two' | 'full'."""
+    if de == "hyprland" and cmd_exists("noctalia"):
+        scheme = {"mono": "m3-monochrome", "two": "m3-tonal-spot", "full": "vibrant"}.get(color_mode, "m3-monochrome")
+        run_sync(["noctalia", "msg", "theme-mode-set", dark_mode])
+        run_sync(["noctalia", "msg", "color-scheme-set", "wallpaper", scheme])
+        run_bg(["noctalia", "msg", "greeter-sync"])
+        return True
     if de == "kde":
-        if mode == "light":
+        if dark_mode == "light":
             run_sync(["plasma-apply-lookandfeel", "-a", "org.kde.breeze.desktop"])
             run_sync(["plasma-apply-colorscheme", "BreezeLight"])
         else:
             run_sync(["plasma-apply-lookandfeel", "-a", "org.kde.breezedark.desktop"])
-            run_sync(["plasma-apply-colorscheme", "ChorOSMono" if scheme == "m3-monochrome" else "BreezeDark"])
+            run_sync(["plasma-apply-colorscheme", "ChorOSMono" if color_mode == "mono" else "BreezeDark"])
         return True
-    if de == "gnome":
-        if cmd_exists("gsettings"):
-            run_sync(["gsettings", "set", "org.gnome.desktop.interface", "color-scheme", "prefer-light" if mode == "light" else "prefer-dark"])
-            run_sync(["gsettings", "set", "org.gnome.desktop.interface", "gtk-theme", "Adwaita" if mode == "light" else "Adwaita-dark"])
-            accent_map = {"m3-monochrome": "slate", "m3-tonal-spot": "blue", "vibrant": "purple", "soft": "teal", "muted": "slate"}
-            run_sync(["gsettings", "set", "org.gnome.desktop.interface", "accent-color", accent_map.get(scheme, "slate")])
-            return True
-        return False
-    if de == "xfce":
-        if cmd_exists("xfconf-query"):
-            return run_sync(["xfconf-query", "-c", "xsettings", "-p", "/Net/ThemeName", "-n", "-t", "string", "-s", "Adwaita" if mode == "light" else "Adwaita-dark"])
+    if de == "gnome" and cmd_exists("gsettings"):
+        run_sync(["gsettings", "set", "org.gnome.desktop.interface", "color-scheme", "prefer-light" if dark_mode == "light" else "prefer-dark"])
+        run_sync(["gsettings", "set", "org.gnome.desktop.interface", "gtk-theme", "Adwaita" if dark_mode == "light" else "Adwaita-dark"])
+        acc = {"mono": "slate", "two": "blue", "full": "purple"}.get(color_mode, "slate")
+        run_sync(["gsettings", "set", "org.gnome.desktop.interface", "accent-color", acc])
+        return True
+    if de == "xfce" and cmd_exists("xfconf-query"):
+        return run_sync(["xfconf-query", "-c", "xsettings", "-p", "/Net/ThemeName", "-n", "-t", "string", "-s", "Adwaita" if dark_mode == "light" else "Adwaita-dark"])
     return False
 
 
-def apply_alacritty_opacity(opacity: float) -> bool:
-    cfg = Path.home() / ".config" / "alacritty" / "alacritty.toml"
-    cfg.parent.mkdir(parents=True, exist_ok=True)
-    if cfg.exists():
-        txt = cfg.read_text(errors="ignore")
-        if re.search(r"^\s*opacity\s*=", txt, re.M):
-            txt = re.sub(r"^(\s*opacity\s*=\s*)[0-9.]+", rf"\g<1>{opacity:.2f}", txt, count=1, flags=re.M)
-        else:
-            txt = f"[window]\nopacity = {opacity:.2f}\n\n" + txt
-        cfg.write_text(txt)
-    else:
-        cfg.write_text(f"[window]\nopacity = {opacity:.2f}\nblur = true\n")
-    return True
+def apply_bar_and_dock(de: str, st: dict) -> bool:
+    if de == "hyprland" and cmd_exists("noctalia"):
+        run_sync(["noctalia", "msg", "config-set", "bar.default.position", st["bar_pos"]])
+        style = st["bar_style"]
+        if style == "strip":
+            vals = [("margin_edge", "0"), ("margin_ends", "0"), ("radius", "0"), ("background_opacity", "0.92")]
+        elif style == "islands":
+            vals = [("margin_edge", "8"), ("margin_ends", "12"), ("radius", "12"), ("background_opacity", "0.86")]
+        elif style == "pills":
+            vals = [("margin_edge", "10"), ("margin_ends", "18"), ("radius", "18"), ("background_opacity", "0.78")]
+        else:  # chips
+            vals = [("margin_edge", "6"), ("margin_ends", "10"), ("radius", "8"), ("background_opacity", "0.55")]
+        for k, v in vals:
+            run_sync(["noctalia", "msg", "config-set", f"bar.default.{k}", v])
 
-
-def apply_bar_settings(de: str, state: dict) -> bool:
-    pos = state.get("pos", "top")
-    style = state.get("style", "full")
-    opacity = state.get("opacity", 0.92)
-    dock = state.get("dock", False)
-    size = state.get("size", 36)
-    win_btns = state.get("win_btns", "right")
-    clock_extra = state.get("clock_extra", True)
-
-    if de == "hyprland":
-        if not cmd_exists("noctalia"):
-            return False
-        run_sync(["noctalia", "msg", "config-set", "bar.default.position", pos])
-        if style == "pill":
-            run_sync(["noctalia", "msg", "config-set", "bar.default.margin_edge", "8"])
-            run_sync(["noctalia", "msg", "config-set", "bar.default.margin_ends", "14"])
-            run_sync(["noctalia", "msg", "config-set", "bar.default.radius", "14"])
-        else:
-            run_sync(["noctalia", "msg", "config-set", "bar.default.margin_edge", "0"])
-            run_sync(["noctalia", "msg", "config-set", "bar.default.margin_ends", "0"])
-            run_sync(["noctalia", "msg", "config-set", "bar.default.radius", "0"])
-        run_sync(["noctalia", "msg", "config-set", "bar.default.background_opacity", f"{opacity:.2f}"])
-        run_sync(["noctalia", "msg", "dock-show" if dock else "dock-hide"])
+        dock_mode = st["dock_mode"]
+        run_sync(["noctalia", "msg", "config-set", "dock.position", st["dock_pos"]])
+        if dock_mode == "none":
+            run_sync(["noctalia", "msg", "config-set", "dock.enabled", "false"])
+            run_sync(["noctalia", "msg", "dock-hide"])
+        elif dock_mode == "empty":
+            run_sync(["noctalia", "msg", "config-set", "dock.enabled", "true"])
+            run_sync(["noctalia", "msg", "config-set", "dock.smart_auto_hide", "true"])
+            run_sync(["noctalia", "msg", "dock-show"])
+        else:  # always
+            run_sync(["noctalia", "msg", "config-set", "dock.enabled", "true"])
+            run_sync(["noctalia", "msg", "config-set", "dock.smart_auto_hide", "false"])
+            run_sync(["noctalia", "msg", "dock-show"])
         return True
 
-    if de == "kde":
-        if not cmd_exists("gdbus"):
-            return False
-        loc = "top" if pos == "top" else "bottom"
-        flt = "true" if style == "pill" else "false"
-        js = f'var ps=panels();for(var i=0;i<ps.length;i++){{ps[i].location="{loc}";ps[i].floating={flt};ps[i].height={int(size)};}}'
+    if de == "kde" and cmd_exists("gdbus"):
+        loc = st["bar_pos"] if st["bar_pos"] in ("top", "bottom", "left", "right") else "bottom"
+        flt = "false" if st["bar_style"] == "strip" else "true"
+        js = f'var ps=panels();for(var i=0;i<ps.length;i++){{ps[i].location="{loc}";ps[i].floating={flt};ps[i].height={int(st["panel_size"])};}}'
         return run_sync(["gdbus", "call", "--session", "--dest", "org.kde.plasmashell", "--object-path", "/PlasmaShell", "--method", "org.kde.PlasmaShell.evaluateScript", js])
 
-    if de == "gnome":
-        if not cmd_exists("gsettings"):
-            return False
+    if de == "gnome" and cmd_exists("gsettings"):
         layouts = {"right": "appmenu:minimize,maximize,close", "minimal": "appmenu:close", "left": "close,minimize,maximize:appmenu"}
-        run_sync(["gsettings", "set", "org.gnome.desktop.wm.preferences", "button-layout", layouts.get(win_btns, layouts["right"])])
-        bval = "true" if clock_extra else "false"
+        run_sync(["gsettings", "set", "org.gnome.desktop.wm.preferences", "button-layout", layouts.get(st["win_btns"], layouts["right"])])
+        bval = "true" if st["clock_extra"] else "false"
         run_sync(["gsettings", "set", "org.gnome.desktop.interface", "clock-show-date", bval])
-        run_sync(["gsettings", "set", "org.gnome.desktop.interface", "clock-show-weekday", bval])
         run_sync(["gsettings", "set", "org.gnome.desktop.interface", "show-battery-percentage", bval])
         return True
 
-    if de == "xfce":
-        if not cmd_exists("xfconf-query"):
-            return False
-        run_sync(["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/size", "-n", "-t", "uint", "-s", str(int(size))])
-        alpha = int(round(opacity * 100))
-        run_sync(["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/enter-opacity", "-n", "-t", "uint", "-s", "100"])
-        run_sync(["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/leave-opacity", "-n", "-t", "uint", "-s", str(alpha)])
-        p_pos = "p=6;x=0;y=0" if pos == "top" else "p=8;x=0;y=0"
+    if de == "xfce" and cmd_exists("xfconf-query"):
+        p_pos = "p=6;x=0;y=0" if st["bar_pos"] == "top" else "p=8;x=0;y=0"
         run_sync(["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/position", "-n", "-t", "string", "-s", p_pos])
+        run_sync(["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/size", "-n", "-t", "uint", "-s", str(int(st["panel_size"]))])
+        alpha = 100 if st["bar_style"] == "strip" else 82
+        run_sync(["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/leave-opacity", "-n", "-t", "uint", "-s", str(alpha)])
         return True
     return False
 
 
-def open_de_settings(de: str) -> None:
+def apply_desktop_customizer(de: str, st: dict) -> None:
+    """Apply compositor rounding, gaps, blur, Alacritty glass & desktop widgets live."""
+    # 1. Alacritty opacity (universal across all 4 DEs)
+    op = st["alac_op"]
+    acfg = Path.home() / ".config" / "alacritty" / "alacritty.toml"
+    acfg.parent.mkdir(parents=True, exist_ok=True)
+    if acfg.exists():
+        txt = acfg.read_text(errors="ignore")
+        if re.search(r"^\s*opacity\s*=", txt, re.M):
+            txt = re.sub(r"^(\s*opacity\s*=\s*)[0-9.]+", rf"\g<1>{op:.2f}", txt, count=1, flags=re.M)
+        else:
+            txt = f"[window]\nopacity = {op:.2f}\n\n" + txt
+        acfg.write_text(txt)
+    else:
+        acfg.write_text(f"[window]\nopacity = {op:.2f}\nblur = true\n")
+
+    # 2. Hyprland live keywords + persist in hyprland.lua
+    if de == "hyprland":
+        rnd = int(st["rounding"])
+        gap = int(st["gaps"])
+        blur_lvl = st["blur"]
+        blur_on = blur_lvl != "off"
+        blur_sz, blur_pass = {"off": (0, 1), "soft": (5, 2), "glass": (8, 3), "max": (12, 4)}.get(blur_lvl, (8, 3))
+        if cmd_exists("hyprctl"):
+            run_sync(["hyprctl", "keyword", "decoration:rounding", str(rnd)])
+            run_sync(["hyprctl", "keyword", "general:gaps_in", str(max(0, gap // 2))])
+            run_sync(["hyprctl", "keyword", "general:gaps_out", str(gap)])
+            run_sync(["hyprctl", "keyword", "decoration:blur:enabled", "true" if blur_on else "false"])
+            if blur_on:
+                run_sync(["hyprctl", "keyword", "decoration:blur:size", str(blur_sz)])
+                run_sync(["hyprctl", "keyword", "decoration:blur:passes", str(blur_pass)])
+        hlua = Path.home() / ".config" / "hypr" / "hyprland.lua"
+        if hlua.exists():
+            try:
+                txt = hlua.read_text(errors="ignore")
+                txt = re.sub(r"(rounding\s*=\s*)\d+", rf"\g<1>{rnd}", txt)
+                txt = re.sub(r"(gaps_in\s*=\s*)\d+", rf"\g<1>{max(0, gap // 2)}", txt)
+                txt = re.sub(r"(gaps_out\s*=\s*)\d+", rf"\g<1>{gap}", txt)
+                txt = re.sub(r"(blur\s*=\s*\{\s*enabled\s*=\s*)(true|false)", rf"\g<1>{'true' if blur_on else 'false'}", txt)
+                txt = re.sub(r"(size\s*=\s*)\d+", rf"\g<1>{blur_sz}", txt, count=1)
+                txt = re.sub(r"(passes\s*=\s*)\d+", rf"\g<1>{blur_pass}", txt, count=1)
+                hlua.write_text(txt)
+            except Exception:
+                pass
+        if cmd_exists("noctalia"):
+            any_w = st["w_clock"] or st["w_cal"] or st["w_wave"] or st["w_stats"]
+            run_sync(["noctalia", "msg", "config-set", "desktop_widgets.enabled", "true" if any_w else "false"])
+            run_sync(["noctalia", "msg", "desktop-widgets-show" if any_w else "desktop-widgets-hide"])
+
+
+def open_de_settings(de: str, target: str = "main") -> None:
     if de == "hyprland" and cmd_exists("noctalia"):
-        run_bg(["noctalia", "msg", "settings-open"])
+        if target == "widgets":
+            run_bg(["noctalia", "msg", "desktop-widgets-edit"])
+        elif target == "monitors":
+            run_bg(["noctalia", "msg", "settings-open", "display"])
+        else:
+            run_bg(["noctalia", "msg", "settings-open"])
     elif de == "kde" and cmd_exists("systemsettings"):
         run_bg(["systemsettings"])
     elif de == "gnome" and cmd_exists("gnome-control-center"):
@@ -304,136 +353,314 @@ def open_de_settings(de: str) -> None:
         run_bg(["alacritty"])
 
 
-# ── 60fps Interactive Cairo Glass, Cursor Spotlight & Harmonic Ribbons ────────
+# ── Custom 60fps Floating Motes Overlay (Subtle Saltator Atmosphere) ──────────
 
-class AmbientGlassCanvas(Gtk.DrawingArea):
-    """Live 60fps Cairo layer: smooth cursor spotlight, color-morphing aura & Chorus waves."""
-
+class FloatingMotesCanvas(Gtk.DrawingArea):
     def __init__(self):
         super().__init__()
-        self._phase = 0.0
-        self._mx = 0.5
-        self._my = 0.35
-        self._tmx = 0.5
-        self._tmy = 0.35
-        self._rgb = [0.95, 0.96, 1.00]
-        self._target_rgb = [0.95, 0.96, 1.00]
+        self._rgb = [0.90, 0.92, 0.95]
+        self._target_rgb = [0.90, 0.92, 0.95]
+        rng = random.Random(42)
+        self._motes = [
+            [rng.random(), rng.random(), rng.uniform(1.0, 2.3), rng.uniform(0.00018, 0.00045), rng.uniform(0, math.tau)]
+            for _ in range(28)
+        ]
+        self._t = 0.0
         self.set_hexpand(True)
         self.set_vexpand(True)
         self.set_can_target(False)
         self.set_draw_func(self._on_draw)
         self.add_tick_callback(self._on_tick)
 
-    def set_cursor_norm(self, nx: float, ny: float) -> None:
-        self._tmx = max(0.0, min(1.0, nx))
-        self._tmy = max(0.0, min(1.0, ny))
-
-    def set_accent_rgb(self, rgb: tuple[float, float, float]) -> None:
-        self._target_rgb = list(rgb)
-
-    def _on_tick(self, _widget, _clock):
-        self._phase += 0.015
-        self._mx += (self._tmx - self._mx) * 0.08
-        self._my += (self._tmy - self._my) * 0.08
-        for i in range(3):
-            self._rgb[i] += (self._target_rgb[i] - self._rgb[i]) * 0.06
-        self.queue_draw()
-        return True
-
-    def _on_draw(self, _area, cr, w, h):
-        if w <= 0 or h <= 0:
-            return
-        r, g, b = self._rgb
-
-        # 1. Soft breathing top-right ambient aurora
-        import cairo
-        ax = w * (0.78 + 0.05 * math.sin(self._phase * 0.5))
-        ay = h * (0.14 + 0.04 * math.cos(self._phase * 0.4))
-        pat = cairo.RadialGradient(ax, ay, 10, ax, ay, max(w, h) * 0.55)
-        pat.add_color_stop_rgba(0.0, r, g, b, 0.14)
-        pat.add_color_stop_rgba(0.45, r, g, b, 0.045)
-        pat.add_color_stop_rgba(1.0, r, g, b, 0.0)
-        cr.set_source(pat)
-        cr.rectangle(0, 0, w, h)
-        cr.fill()
-
-        # 2. Silky cursor-tracking glass spotlight
-        cx, cy = self._mx * w, self._my * h
-        spot = cairo.RadialGradient(cx, cy, 4, cx, cy, 290)
-        spot.add_color_stop_rgba(0.0, r, g, b, 0.11)
-        spot.add_color_stop_rgba(0.5, r, g, b, 0.03)
-        spot.add_color_stop_rgba(1.0, r, g, b, 0.0)
-        cr.set_source(spot)
-        cr.rectangle(0, 0, w, h)
-        cr.fill()
-
-        # 3. Delicate Chorus acoustic harmonic ribbons
-        waves = [
-            (0.11, 24.0, 0.0075, 1.0, 0.68, 1.5),
-            (0.07, 16.0, 0.0115, -1.3, 0.73, 1.1),
-            (0.05, 32.0, 0.0052, 0.65, 0.63, 0.9),
-        ]
-        for alpha, amp, freq, speed, yr, lw in waves:
-            cr.set_source_rgba(r, g, b, alpha)
-            cr.set_line_width(lw)
-            y0 = h * yr
-            step = max(8, w // 96)
-            for x in range(0, w + step, step):
-                env = math.sin((x / max(1, w)) * math.pi)
-                y = y0 + math.sin(x * freq + self._phase * speed) * amp * env
-                if x == 0:
-                    cr.move_to(x, y)
-                else:
-                    cr.line_to(x, y)
-            cr.stroke()
-
-
-class EmblemOrbitCanvas(Gtk.DrawingArea):
-    """Animated concentric precision halo spinning gently behind the ChorOS emblem."""
-
-    def __init__(self):
-        super().__init__()
-        self._t = 0.0
-        self.set_size_request(144, 144)
-        self.set_can_target(False)
-        self.set_draw_func(self._on_draw)
-        self.add_tick_callback(self._on_tick)
+    def set_accent(self, hx: str) -> None:
+        self._target_rgb = list(hex_to_rgb01(hx))
 
     def _on_tick(self, _w, _c):
-        self._t += 0.018
+        self._t += 0.016
+        for i in range(3):
+            self._rgb[i] += (self._target_rgb[i] - self._rgb[i]) * 0.08
+        for m in self._motes:
+            m[1] -= m[3]
+            if m[1] < -0.04:
+                m[1] = 1.04
         self.queue_draw()
         return True
 
     def _on_draw(self, _a, cr, w, h):
+        if w <= 0 or h <= 0:
+            return
+        r, g, b = self._rgb
+        for mx, my, rad, _spd, ph in self._motes:
+            x = (mx + math.sin(self._t * 0.6 + ph) * 0.012) * w
+            y = my * h
+            alpha = 0.16 + 0.16 * (0.5 + 0.5 * math.sin(self._t * 1.4 + ph))
+            cr.set_source_rgba(r, g, b, alpha)
+            cr.arc(x, y, rad, 0, math.tau)
+            cr.fill()
+
+
+# ── Custom 16:9 Live Preview Canvas (Bar & Dock + Desktop Widgets) ───────────
+
+class DesktopMockupCanvas(Gtk.DrawingArea):
+    """Crisp live Cairo mockup drawn directly over the chosen 2K wallpaper."""
+
+    def __init__(self, mode: str, get_state_fn):
+        super().__init__()
+        self._mode = mode  # "bar" or "widgets"
+        self._get_state = get_state_fn
+        self._phase = 0.0
+        self.set_hexpand(True)
+        self.set_vexpand(True)
+        self.set_draw_func(self._on_draw)
+        self.add_tick_callback(self._on_tick)
+
+    def _on_tick(self, _w, _c):
+        if self._mode == "widgets":
+            self._phase += 0.04
+            self.queue_draw()
+        return True
+
+    def _rrect(self, cr, x, y, w, h, r):
+        r = max(0.0, min(r, w / 2.0, h / 2.0))
+        cr.new_sub_path()
+        cr.arc(x + w - r, y + r, r, -math.pi / 2, 0)
+        cr.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
+        cr.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
+        cr.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
+        cr.close_path()
+
+    def _on_draw(self, _a, cr, w, h):
         import cairo
-        cx, cy = w / 2.0, h / 2.0
-        # Soft inner halo
-        glow = cairo.RadialGradient(cx, cy, 8, cx, cy, w * 0.50)
-        glow.add_color_stop_rgba(0.0, 1.0, 1.0, 1.0, 0.16)
-        glow.add_color_stop_rgba(0.65, 1.0, 1.0, 1.0, 0.04)
-        glow.add_color_stop_rgba(1.0, 1.0, 1.0, 1.0, 0.0)
-        cr.set_source(glow)
-        cr.arc(cx, cy, w * 0.50, 0, math.tau)
+        if w <= 10 or h <= 10:
+            return
+        st = self._get_state()
+        ar, ag, ab = hex_to_rgb01(st["accent"])
+
+        if self._mode == "bar":
+            self._draw_bar_scene(cr, w, h, st, ar, ag, ab)
+        else:
+            self._draw_widgets_scene(cr, w, h, st, ar, ag, ab)
+
+    def _draw_bar_scene(self, cr, w, h, st, ar, ag, ab):
+        pos = st["bar_pos"]
+        style = st["bar_style"]
+        dock_pos = st["dock_pos"]
+        dock_mode = st["dock_mode"]
+        de = st["de"]
+
+        bar_t = 16
+        pad_l, pad_r, pad_t, pad_b = 14, 14, 14, 14
+
+        # Draw bar
+        if pos == "top":
+            pad_t = 28
+            bx, by, bw, bh = 0, 0, w, bar_t
+        elif pos == "bottom":
+            pad_b = 28
+            bx, by, bw, bh = 0, h - bar_t, w, bar_t
+        elif pos == "left":
+            pad_l = 28
+            bx, by, bw, bh = 0, 0, bar_t, h
+        else:
+            pad_r = 28
+            bx, by, bw, bh = w - bar_t, 0, bar_t, h
+
+        if style == "strip":
+            cr.set_source_rgba(ar, ag, ab, 0.90)
+            cr.rectangle(bx, by, bw, bh)
+            cr.fill()
+        elif style == "islands":
+            cr.set_source_rgba(ar, ag, ab, 0.88)
+            if pos in ("top", "bottom"):
+                iy = by + 4 if pos == "top" else by - 4
+                self._rrect(cr, 10, iy, w * 0.24, bar_t - 2, 4); cr.fill()
+                self._rrect(cr, w * 0.40, iy, w * 0.20, bar_t - 2, 4); cr.fill()
+                self._rrect(cr, w * 0.74, iy, w * 0.24 - 10, bar_t - 2, 4); cr.fill()
+            else:
+                ix = bx + 4 if pos == "left" else bx - 4
+                self._rrect(cr, ix, 10, bar_t - 2, h * 0.26, 4); cr.fill()
+                self._rrect(cr, ix, h * 0.40, bar_t - 2, h * 0.20, 4); cr.fill()
+                self._rrect(cr, ix, h * 0.72, bar_t - 2, h * 0.24 - 10, 4); cr.fill()
+        elif style == "pills":
+            cr.set_source_rgba(ar, ag, ab, 0.88)
+            if pos in ("top", "bottom"):
+                iy = by + 5 if pos == "top" else by - 5
+                self._rrect(cr, 18, iy, w - 36, bar_t - 2, 7); cr.fill()
+            else:
+                ix = bx + 5 if pos == "left" else bx - 5
+                self._rrect(cr, ix, 18, bar_t - 2, h - 36, 7); cr.fill()
+        else:  # chips
+            cr.set_source_rgba(ar, ag, ab, 0.76)
+            if pos in ("top", "bottom"):
+                iy = by + 4 if pos == "top" else by - 4
+                for frac, cw in ((0.03, 32), (0.14, 42), (0.44, 52), (0.80, 36), (0.91, 22)):
+                    self._rrect(cr, w * frac, iy, cw, bar_t - 3, 3); cr.fill()
+            else:
+                ix = bx + 4 if pos == "left" else bx - 4
+                for frac in (0.06, 0.22, 0.46, 0.74, 0.88):
+                    self._rrect(cr, ix, h * frac, bar_t - 3, 22, 3); cr.fill()
+
+        # Draw Dock (for Hyprland)
+        if de == "hyprland" and dock_mode != "none":
+            if dock_pos == "bottom":
+                pad_b = max(pad_b, 32)
+            elif dock_pos == "top":
+                pad_t = max(pad_t, 32)
+            elif dock_pos == "left":
+                pad_l = max(pad_l, 32)
+            else:
+                pad_r = max(pad_r, 32)
+
+        # Draw 2 dark tiled windows (just like Saltator screenshot!)
+        gap = max(6, int(st["gaps"] * 0.6))
+        rnd = min(14, int(st["rounding"] * 0.7))
+        avail_w = w - pad_l - pad_r
+        avail_h = h - pad_t - pad_b
+        if dock_mode != "empty" or True:
+            win_w = (avail_w - gap) / 2.0
+            for idx in range(2):
+                wx = pad_l + idx * (win_w + gap)
+                wy = pad_t
+                cr.set_source_rgba(0.05, 0.06, 0.08, 0.82)
+                self._rrect(cr, wx, wy, win_w, avail_h, rnd)
+                cr.fill()
+                cr.set_line_width(1.2)
+                cr.set_source_rgba(ar, ag, ab, 0.55 if idx == 0 else 0.20)
+                self._rrect(cr, wx, wy, win_w, avail_h, rnd)
+                cr.stroke()
+                # Subtle mock terminal lines inside each window
+                cr.set_source_rgba(1, 1, 1, 0.22)
+                for li, lw in enumerate((0.52, 0.74, 0.38)):
+                    cr.rectangle(wx + 12, wy + 14 + li * 9, (win_w - 24) * lw, 2.5)
+                    cr.fill()
+
+        # Draw dock squares on top
+        if de == "hyprland" and dock_mode != "none":
+            alpha = 0.92 if dock_mode == "always" else 0.62
+            cr.set_source_rgba(ar, ag, ab, alpha)
+            sz, sp = 16, 6
+            count = 5
+            total = count * sz + (count - 1) * sp
+            if dock_pos in ("bottom", "top"):
+                sx = (w - total) / 2.0
+                sy = (h - sz - 6) if dock_pos == "bottom" else 6
+                if dock_pos == pos:
+                    sy = (h - sz - bar_t - 6) if dock_pos == "bottom" else (bar_t + 6)
+                for i in range(count):
+                    self._rrect(cr, sx + i * (sz + sp), sy, sz, sz, 3)
+                    cr.fill()
+            else:
+                sy = (h - total) / 2.0
+                sx = 6 if dock_pos == "left" else (w - sz - 6)
+                if dock_pos == pos:
+                    sx = (bar_t + 6) if dock_pos == "left" else (w - sz - bar_t - 6)
+                for i in range(count):
+                    self._rrect(cr, sx, sy + i * (sz + sp), sz, sz, 3)
+                    cr.fill()
+
+    def _draw_widgets_scene(self, cr, w, h, st, ar, ag, ab):
+        import cairo
+        now = datetime.now()
+        # Subtle scrim so widgets pop cleanly
+        cr.set_source_rgba(0.03, 0.04, 0.06, 0.28)
+        cr.rectangle(0, 0, w, h)
         cr.fill()
 
-        # Subtle static outer ring
-        cr.set_line_width(1.1)
-        cr.set_source_rgba(1.0, 1.0, 1.0, 0.15)
-        cr.arc(cx, cy, 63, 0, math.tau)
-        cr.stroke()
+        # 1. Giant tall stylized editorial desktop clock (inspired by Photo 6!)
+        if st["w_clock"]:
+            cr.save()
+            cr.set_source_rgba(ar, ag, ab, 0.94)
+            cr.select_font_face("JetBrainsMono Nerd Font", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+            cr.set_font_size(64)
+            txt = now.strftime("%H:%M")
+            ext = cr.text_extents(txt)
+            cr.translate(w * 0.50, h * 0.50)
+            cr.scale(0.68, 1.42)
+            cr.move_to(-ext.width / 2.0, ext.height / 2.0)
+            cr.show_text(txt)
+            cr.restore()
 
-        # Rotating precision specular arc
-        cr.set_line_width(2.0)
-        cr.set_line_cap(cairo.LINE_CAP_ROUND)
-        cr.set_source_rgba(1.0, 1.0, 1.0, 0.78)
-        cr.arc(cx, cy, 63, self._t, self._t + 1.15)
-        cr.stroke()
+            # Top-left small crisp clock & date
+            cr.set_source_rgba(1, 1, 1, 0.92)
+            cr.select_font_face("JetBrainsMono Nerd Font", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+            cr.set_font_size(18)
+            cr.move_to(18, 30)
+            cr.show_text(now.strftime("%H:%M"))
+            cr.set_font_size(8.5)
+            cr.set_source_rgba(ar, ag, ab, 0.80)
+            cr.move_to(18, 43)
+            cr.show_text(now.strftime("%A, %d %B").upper())
 
-        # Counter-rotating inner arc (well outside the 62px centered logo)
+        # 2. Mini calendar grid (left side)
+        if st["w_cal"]:
+            cr.set_font_size(8)
+            for row in range(4):
+                for col in range(7):
+                    dx = 18 + col * 14
+                    dy = 62 + row * 12
+                    is_today = (row == 2 and col == 5)
+                    if is_today:
+                        cr.set_source_rgba(ar, ag, ab, 0.92)
+                        cr.rectangle(dx - 2, dy - 7, 11, 10)
+                        cr.fill()
+                        cr.set_source_rgba(0.05, 0.06, 0.08, 1.0)
+                    else:
+                        cr.set_source_rgba(1, 1, 1, 0.62)
+                    cr.move_to(dx, dy)
+                    cr.show_text(f"{row * 7 + col + 1:02d}")
+
+        # 3. Bottom translucent audio/cava wave visualizer (just like Photo 6!)
+        if st["w_wave"]:
+            cr.set_source_rgba(ar, ag, ab, 0.28)
+            cr.move_to(0, h)
+            steps = 64
+            for i in range(steps + 1):
+                x = (i / steps) * w
+                amp = 16 + 10 * math.sin(i * 0.22 + self._phase) + 6 * math.cos(i * 0.47 - self._phase * 1.3)
+                y = h - 10 - max(4, amp)
+                cr.line_to(x, y)
+            cr.line_to(w, h)
+            cr.close_path()
+            cr.fill()
+
+        # 4. System stats bars (bottom-left) + glass window preview (right)
+        if st["w_stats"]:
+            labels = [("CPU", 0.34), ("RAM", 0.56), ("GPU", 0.22)]
+            cr.set_font_size(8)
+            for idx, (lbl, frac) in enumerate(labels):
+                sy = h - 52 + idx * 13
+                cr.set_source_rgba(1, 1, 1, 0.72)
+                cr.move_to(18, sy)
+                cr.show_text(lbl)
+                cr.set_source_rgba(1, 1, 1, 0.16)
+                cr.rectangle(46, sy - 6, 78, 5)
+                cr.fill()
+                cr.set_source_rgba(ar, ag, ab, 0.92)
+                cr.rectangle(46, sy - 6, 78 * frac, 5)
+                cr.fill()
+
+        # Small floating translucent terminal showing live rounding + alacritty opacity
+        rnd = min(14, int(st["rounding"] * 0.7))
+        tw, th = 128, 72
+        tx, ty = w - tw - 16, h - th - 16
+        cr.set_source_rgba(0.05, 0.06, 0.09, st["alac_op"])
+        self._rrect(cr, tx, ty, tw, th, rnd)
+        cr.fill()
         cr.set_line_width(1.2)
-        cr.set_source_rgba(1.0, 1.0, 1.0, 0.34)
-        cr.arc(cx, cy, 52, -self._t * 1.4, -self._t * 1.4 + 1.6)
+        cr.set_source_rgba(ar, ag, ab, 0.75)
+        self._rrect(cr, tx, ty, tw, th, rnd)
         cr.stroke()
+        cr.set_source_rgba(ar, ag, ab, 0.90)
+        cr.set_font_size(8.5)
+        cr.move_to(tx + 10, ty + 20)
+        cr.show_text("$ fastfetch")
+        cr.set_source_rgba(1, 1, 1, 0.65)
+        cr.move_to(tx + 10, ty + 35)
+        cr.show_text(f"rounding: {st['rounding']}px")
+        cr.move_to(tx + 10, ty + 49)
+        cr.show_text(f"gaps: {st['gaps']}px · {st['blur']}")
+        cr.move_to(tx + 10, ty + 62)
+        cr.show_text(f"term: {int(st['alac_op'] * 100)}%")
 
 
 # ── Translations ──────────────────────────────────────────────────────────────
@@ -441,1833 +668,1092 @@ class EmblemOrbitCanvas(Gtk.DrawingArea):
 I18N = {
     "ru": {
         "app_title": "ChorOS — Первый запуск",
-        "steps": [
-            ("01", "Старт", "Обзор системы"),
-            ("02", "Обои 2K", "5 фирменных"),
-            ("03", "Атмосфера", "Тема и стекло"),
-            ("04", "Панель", "Живая студия"),
-            ("05", "Клавиши", "Шпаргалка"),
-            ("06", "Готово", "Быстрый старт"),
-        ],
-        "back": "← Назад",
-        "next": "Далее →",
-        "start_btn": "Настроить ChorOS →",
-        "finish_btn": "Начать работу ✓",
-        "welcome_kicker": "CHORUS LINUX · ПЕРВЫЙ ЗАПУСК",
-        "welcome_h": "Сделано чисто.\nРаботает сразу.",
-        "welcome_sub": "За минуту выберем 2K-обои, цветовую атмосферу, настроим панель под твоё окружение и проверим главные хоткеи.",
-        "de_detected": "ОКРУЖЕНИЕ",
-        "browser_lbl": "БРАУЗЕР",
-        "kernel_lbl": "ЯДРО",
-        "wp_title": "Фирменные обои 2K",
-        "wp_sub": "Выбери фон на плёнке снизу — обои применятся мгновенно (а в Hyprland синхронизируются с экраном входа).",
-        "wp_applied": "Установлены обои:",
-        "wp_active": "✓ Установлены",
-        "theme_title": "Тема и атмосфера",
-        "theme_sub": "Подстрой светлый/тёмный режим, палитру акцентов и прозрачность стекла в Alacritty.",
-        "mode_lbl": "РЕЖИМ",
-        "mode_dark": "Тёмная",
-        "mode_light": "Светлая",
-        "scheme_lbl": "ПАЛИТРА",
-        "term_lbl": "СТЕКЛО ALACRITTY",
-        "bar_title": "Студия панели",
-        "bar_sub_hyprland": "Настрой верхний/нижний бар Noctalia, плавающий стиль, стекло и док в реальном времени.",
-        "bar_sub_kde": "Настрой положение, плавающий стиль и высоту панели KDE Plasma 6.",
-        "bar_sub_gnome": "Настрой кнопки заголовка окон и индикаторы верхнего бара GNOME.",
-        "bar_sub_xfce": "Настрой положение, высоту и прозрачность панели Xfce 4.20.",
-        "pos_lbl": "ПОЛОЖЕНИЕ",
-        "pos_top": "Сверху",
-        "pos_bottom": "Снизу",
-        "style_lbl": "СТИЛЬ БАРА",
-        "style_full": "Сплошной",
-        "style_pill": "Пилюля",
-        "opacity_lbl": "ПРОЗРАЧНОСТЬ",
-        "op_glass": "Стекло 68%",
-        "op_brand": "ChorOS 92%",
-        "op_solid": "Плотный",
-        "dock_lbl": "ДОК NOCTALIA",
-        "dock_on": "Показать",
-        "dock_off": "Скрыть",
-        "size_lbl": "ВЫСОТА",
-        "win_btns_lbl": "КНОПКИ ОКОН",
-        "wb_right": "Справа",
-        "wb_min": "Только ✕",
-        "wb_left": "Слева (macOS)",
-        "clock_lbl": "ДАТА И ЗАРЯД В БАРЕ",
-        "open_adv": "Полные настройки",
+        "welcome_sub": "пара быстрых выборов — и твой рабочий стол готов.",
+        "skip": "пропустить",
+        "lets_go": "поехали",
+        "back": "назад",
+        "next": "далее",
+        "done": "готово",
+        "wp_title": "Выбери обои",
+        "wp_sub": "цвета всей системы и приложений подстроятся под них.",
+        "wp_custom": "+ свой файл...",
+        "mode_dark": "тёмная",
+        "mode_light": "светлая",
+        "col_mono": "монохром",
+        "col_two": "два цвета",
+        "col_full": "как есть",
+        "bar_title": "Панель и док",
+        "the_bar": "Панель",
+        "the_dock": "Док для любимых приложений",
+        "pos_bottom": "снизу",
+        "pos_top": "сверху",
+        "pos_left": "слева",
+        "pos_right": "справа",
+        "st_strip": "полоса",
+        "st_islands": "островки",
+        "st_pills": "пилюли",
+        "st_chips": "чипы",
+        "dock_empty": "на пустом экране",
+        "dock_always": "всегда",
+        "dock_none": "без дока",
+        "arrange_mon": "настроить мониторы и параметры...",
+        "panel_height": "Высота панели",
+        "win_btns": "Кнопки окон",
+        "wb_right": "справа",
+        "wb_min": "только ✕",
+        "wb_left": "слева (macOS)",
+        "clock_info": "Дата и заряд в баре",
+        "desk_title": "Рабочий стол и стиль",
+        "desk_sub": "настрой виджеты, скругления окон, отступы, блюр и стекло терминала.",
+        "widgets_lbl": "Виджеты на рабочем столе",
+        "w_clock": "часы",
+        "w_cal": "календарь",
+        "w_wave": "волна",
+        "w_stats": "монитор ПК",
+        "edit_widgets": "редактор виджетов рабочего стола...",
+        "rounding_lbl": "Скругления окон",
+        "gaps_lbl": "Отступы (gaps)",
+        "blur_lbl": "Размытие стекла (blur)",
+        "blur_off": "выкл",
+        "blur_soft": "мягкий",
+        "blur_glass": "стекло",
+        "blur_max": "макс",
+        "alac_lbl": "Прозрачность Alacritty",
         "keys_title": "Клавиши, которые стоит знать",
-        "keys_sub": "Нажми клавишу на клавиатуре или кликни по плитке — она засветится галочкой.",
-        "keys_progress": "Изучено",
-        "keys_live_wait": "Нажми любую клавишу...",
-        "keys_live_hit": "Нажато:",
-        "done_title": "ChorOS настроен под тебя",
-        "done_sub": "Вернуться в этот гид можно в любой момент из меню приложений или нажав Win + F1.",
-        "act_settings": "Системные настройки",
-        "act_settings_d": "Тонкая настройка окружения",
-        "act_update": "Обновить ChorOS",
-        "act_update_d": "Безопасное обновление (choros-update)",
-        "act_zapret": "Запустить Zapret",
-        "act_zapret_d": "Обход Discord и YouTube (service.sh)",
-        "act_unlocker": "Открыть AI-Unlocker",
-        "act_unlocker_d": "Настройка Antigravity",
-        "act_tg": "Telegram @chorusos",
-        "act_tg_d": "Релизы, фичи и сообщество",
-        "act_gh": "GitHub Chorus-Linux",
-        "act_gh_d": "Код и баг-репорты",
-        "show_next": "Показывать гид при следующем входе",
-        "glass_lbl": "Стекло",
-        "applied_toast": "Применено ✓",
+        "keys_sub": "Mod — это клавиша Windows. Всё здесь можно поменять в настройках.",
+        "open_settings": "открыть настройки",
+        "open_update": "обновить систему",
+        "open_zapret": "запустить zapret",
+        "show_next": "показывать при следующем входе",
     },
     "en": {
         "app_title": "ChorOS — First Start",
-        "steps": [
-            ("01", "Start", "Overview"),
-            ("02", "Wallpapers", "5 × 2K picks"),
-            ("03", "Atmosphere", "Theme & glass"),
-            ("04", "Bar Studio", "Live layout"),
-            ("05", "Keys", "Shortcuts"),
-            ("06", "Ready", "Quick launch"),
-        ],
-        "back": "← Back",
-        "next": "Next →",
-        "start_btn": "Customize ChorOS →",
-        "finish_btn": "Start using ChorOS ✓",
-        "welcome_kicker": "CHORUS LINUX · FIRST START",
-        "welcome_h": "Built clean.\nReady instantly.",
-        "welcome_sub": "Pick your 2K wallpaper, tune the glass atmosphere, customize your desktop bar, and test essential keys in one minute.",
-        "de_detected": "DESKTOP",
-        "browser_lbl": "BROWSER",
-        "kernel_lbl": "KERNEL",
-        "wp_title": "Official 2K Wallpapers",
-        "wp_sub": "Pick a backdrop from the filmstrip below — applies immediately (and syncs to Noctalia Greeter on Hyprland).",
-        "wp_applied": "Wallpaper set:",
-        "wp_active": "✓ Active",
-        "theme_title": "Theme & Atmosphere",
-        "theme_sub": "Switch dark/light mode, accent palette, and frosted glass opacity in Alacritty.",
-        "mode_lbl": "MODE",
-        "mode_dark": "Dark",
-        "mode_light": "Light",
-        "scheme_lbl": "PALETTE",
-        "term_lbl": "ALACRITTY GLASS",
-        "bar_title": "Bar Studio",
-        "bar_sub_hyprland": "Customize your Noctalia bar position, floating pill style, glass opacity, and dock live.",
-        "bar_sub_kde": "Customize KDE Plasma 6 panel placement, floating style, and height.",
-        "bar_sub_gnome": "Customize GNOME window buttons and top bar indicators.",
-        "bar_sub_xfce": "Customize Xfce 4.20 panel placement, height, and opacity.",
-        "pos_lbl": "POSITION",
-        "pos_top": "Top",
-        "pos_bottom": "Bottom",
-        "style_lbl": "BAR STYLE",
-        "style_full": "Full-Width",
-        "style_pill": "Floating Pill",
-        "opacity_lbl": "OPACITY",
-        "op_glass": "Glass 68%",
-        "op_brand": "ChorOS 92%",
-        "op_solid": "Solid",
-        "dock_lbl": "NOCTALIA DOCK",
-        "dock_on": "Show",
-        "dock_off": "Hide",
-        "size_lbl": "HEIGHT",
-        "win_btns_lbl": "WINDOW BUTTONS",
-        "wb_right": "Right",
-        "wb_min": "Close only",
-        "wb_left": "Left (macOS)",
-        "clock_lbl": "DATE & BATTERY IN BAR",
-        "open_adv": "Full Settings",
+        "welcome_sub": "a few quick choices and your desktop is ready.",
+        "skip": "skip",
+        "lets_go": "let's go",
+        "back": "back",
+        "next": "next",
+        "done": "done",
+        "wp_title": "Pick a wallpaper",
+        "wp_sub": "the colors of everything, apps too, come from it.",
+        "wp_custom": "+ custom file...",
+        "mode_dark": "dark",
+        "mode_light": "light",
+        "col_mono": "monochrome",
+        "col_two": "two colors",
+        "col_full": "as it is",
+        "bar_title": "Bar and dock",
+        "the_bar": "The bar",
+        "the_dock": "The dock, for your favorite apps",
+        "pos_bottom": "bottom",
+        "pos_top": "top",
+        "pos_left": "left",
+        "pos_right": "right",
+        "st_strip": "strip",
+        "st_islands": "islands",
+        "st_pills": "pills",
+        "st_chips": "chips",
+        "dock_empty": "on an empty screen",
+        "dock_always": "always",
+        "dock_none": "no dock",
+        "arrange_mon": "arrange monitors & settings...",
+        "panel_height": "Panel height",
+        "win_btns": "Window buttons",
+        "wb_right": "right",
+        "wb_min": "close only",
+        "wb_left": "left (macOS)",
+        "clock_info": "Date & battery in bar",
+        "desk_title": "Desktop & style",
+        "desk_sub": "tune desktop widgets, window rounding, gaps, glass blur, and terminal opacity.",
+        "widgets_lbl": "Desktop widgets",
+        "w_clock": "clock",
+        "w_cal": "calendar",
+        "w_wave": "visualizer",
+        "w_stats": "sys stats",
+        "edit_widgets": "open desktop widget editor...",
+        "rounding_lbl": "Window rounding",
+        "gaps_lbl": "Window gaps",
+        "blur_lbl": "Glass blur",
+        "blur_off": "off",
+        "blur_soft": "soft",
+        "blur_glass": "glass",
+        "blur_max": "max",
+        "alac_lbl": "Alacritty opacity",
         "keys_title": "Keys to know",
-        "keys_sub": "Press a key on your keyboard or click any tile to light it up.",
-        "keys_progress": "Checked",
-        "keys_live_wait": "Press any key...",
-        "keys_live_hit": "Pressed:",
-        "done_title": "ChorOS is tailored for you",
-        "done_sub": "Reopen this guide anytime from the app menu or by pressing Win + F1.",
-        "act_settings": "System Settings",
-        "act_settings_d": "Full desktop preferences",
-        "act_update": "Update ChorOS",
-        "act_update_d": "Rolling update via choros-update",
-        "act_zapret": "Launch Zapret",
-        "act_zapret_d": "Discord & YouTube bypass (service.sh)",
-        "act_unlocker": "Open AI-Unlocker",
-        "act_unlocker_d": "Setup Antigravity",
-        "act_tg": "Telegram @chorusos",
-        "act_tg_d": "News, releases & chat",
-        "act_gh": "GitHub Chorus-Linux",
-        "act_gh_d": "Source & issues",
-        "show_next": "Show this guide on next login",
-        "glass_lbl": "Glass",
-        "applied_toast": "Applied ✓",
+        "keys_sub": "Mod is the key with the Windows logo. everything here can be changed in the settings.",
+        "open_settings": "open the settings",
+        "open_update": "update choros",
+        "open_zapret": "launch zapret",
+        "show_next": "show on next login",
     },
 }
 
-DE_LABELS = {
-    "hyprland": "Hyprland + Noctalia",
-    "kde": "KDE Plasma 6",
-    "gnome": "GNOME",
-    "xfce": "Xfce 4.20",
-}
 
-CSS = """
-window, window.background, window.csd {
-    background-color: rgba(8, 10, 15, 0.42);
-    background-image: none;
-    color: #f4f6fa;
-    font-family: "Inter", "Noto Sans", sans-serif;
-    transition: background-color 280ms ease;
-}
+def build_dynamic_css(accent: str) -> str:
+    r, g, b = hex_to_rgb01(accent)
+    ri, gi, bi = int(r * 255), int(g * 255), int(b * 255)
+    return f"""
+window, window.background, window.csd {{
+    background-color: #090b0f;
+    color: #eef1f5;
+    font-family: "JetBrainsMono Nerd Font", "JetBrains Mono", "Inter", monospace;
+}}
 
-window.glass-ultra, window.background.glass-ultra {
-    background-color: rgba(8, 10, 15, 0.28);
-}
-window.glass-smoked, window.background.glass-smoked {
-    background-color: rgba(8, 10, 15, 0.66);
-}
-
-scrolledwindow, viewport, stack, overlay {
+scrolledwindow, viewport, stack, overlay {{
     background-color: transparent;
     background-image: none;
-}
+}}
 
-.monolith-frame {
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
-}
+.scrim-layer {{
+    background-color: rgba(8, 10, 14, 0.56);
+    background-image: radial-gradient(ellipse at 50% 42%, rgba(8, 10, 14, 0.24) 0%, rgba(5, 7, 10, 0.78) 100%);
+}}
 
-/* ── Left VisionOS-style Glass Sidebar Rail ── */
-.glass-rail {
-    background-color: rgba(6, 8, 12, 0.34);
-    border-right: 1px solid rgba(255, 255, 255, 0.08);
-    padding: 18px 14px 16px 14px;
-}
-
-.rail-brand {
-    font-size: 16px;
-    font-weight: 800;
-    letter-spacing: -0.2px;
-    color: #ffffff;
-}
-.rail-sub {
-    font-size: 10.5px;
-    font-weight: 600;
-    letter-spacing: 0.6px;
-    color: rgba(255, 255, 255, 0.50);
-}
-
-.rail-step {
-    background-color: transparent;
-    border: 1px solid transparent;
-    border-radius: 14px;
-    padding: 10px 12px;
-    transition: all 240ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.rail-step:hover {
-    background-color: rgba(255, 255, 255, 0.06);
-    border-color: rgba(255, 255, 255, 0.08);
-}
-.rail-step.active {
-    background-color: rgba(255, 255, 255, 0.13);
-    border: 1px solid rgba(255, 255, 255, 0.28);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 20px rgba(0, 0, 0, 0.22);
-}
-
-.rail-num {
-    font-family: "JetBrainsMono Nerd Font", "JetBrains Mono", monospace;
-    font-size: 10.5px;
-    font-weight: 800;
-    color: rgba(255, 255, 255, 0.40);
-    background-color: rgba(255, 255, 255, 0.06);
-    border-radius: 8px;
-    padding: 3px 6px;
-}
-.rail-step.active .rail-num {
-    background-color: #ffffff;
-    color: #080a0f;
-}
-.rail-step.visited .rail-num {
-    color: rgba(255, 255, 255, 0.85);
-}
-
-.rail-title {
-    font-size: 13px;
-    font-weight: 700;
-    color: rgba(244, 246, 250, 0.68);
-}
-.rail-step.active .rail-title {
-    color: #ffffff;
-}
-.rail-desc {
-    font-size: 10.5px;
-    color: rgba(244, 246, 250, 0.42);
-}
-.rail-step.active .rail-desc {
-    color: rgba(244, 246, 250, 0.72);
-}
-
-/* ── Top micro-controls on right stage ── */
-.stage-top {
-    padding: 14px 24px 6px 24px;
-}
-
-.pill-chip {
-    background-color: rgba(255, 255, 255, 0.07);
-    border: 1px solid rgba(255, 255, 255, 0.13);
-    border-radius: 999px;
-    padding: 5px 12px;
-    font-size: 11px;
-    font-weight: 700;
-    color: rgba(244, 246, 250, 0.88);
-    transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.pill-chip:hover {
+/* Top 5-segment ultra-thin progress line (exact Saltator style) */
+.seg-btn {{
     background-color: rgba(255, 255, 255, 0.16);
-    border-color: rgba(255, 255, 255, 0.30);
-    color: #ffffff;
-}
-
-.close-dot {
-    background-color: rgba(255, 255, 255, 0.07);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 999px;
-    min-width: 30px;
-    min-height: 30px;
-    font-size: 12px;
-    font-weight: 700;
-    color: rgba(255, 255, 255, 0.80);
-    transition: all 180ms ease;
-}
-.close-dot:hover {
-    background-color: rgba(239, 68, 68, 0.72);
-    border-color: rgba(248, 113, 113, 0.85);
-    color: #ffffff;
-}
-
-/* ── Editorial Typography ── */
-.kicker {
-    font-size: 10.5px;
-    font-weight: 800;
-    letter-spacing: 2.2px;
-    color: rgba(255, 255, 255, 0.54);
-}
-.hero-title {
-    font-size: 40px;
-    font-weight: 800;
-    letter-spacing: -1.2px;
-    color: #ffffff;
-}
-.page-title {
-    font-size: 27px;
-    font-weight: 800;
-    letter-spacing: -0.6px;
-    color: #ffffff;
-}
-.page-sub {
-    font-size: 13.5px;
-    color: rgba(244, 246, 250, 0.68);
-}
-.section-lbl {
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 1.5px;
-    color: rgba(255, 255, 255, 0.50);
-}
-
-/* ── Frosted Bento Cards ── */
-.bento-card {
-    background-color: rgba(255, 255, 255, 0.055);
-    border: 1px solid rgba(255, 255, 255, 0.11);
-    border-radius: 18px;
-    padding: 14px 16px;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
-    transition: all 240ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.choice-btn {
-    background-color: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.10);
-    border-radius: 14px;
-    padding: 11px 14px;
-    color: rgba(244, 246, 250, 0.82);
-    font-weight: 600;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
-    transition: all 220ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.choice-btn:hover {
-    background-color: rgba(255, 255, 255, 0.11);
-    border-color: rgba(255, 255, 255, 0.28);
-    color: #ffffff;
-}
-.choice-btn.selected {
-    background-color: rgba(255, 255, 255, 0.17);
-    border: 1.5px solid rgba(255, 255, 255, 0.94);
-    color: #ffffff;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 6px 24px rgba(255, 255, 255, 0.12);
-}
-
-/* ── Cinema 2K Wallpaper Stage + Filmstrip ── */
-.wp-hero-stage {
-    border: 1.5px solid rgba(255, 255, 255, 0.20);
-    border-radius: 20px;
-    min-height: 236px;
-    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.44);
-}
-.wp-hero-scrim {
-    background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0%, rgba(0, 0, 0, 0.0) 42%, rgba(6, 8, 12, 0.86) 100%);
-    padding: 18px 20px;
-}
-.wp-hero-name {
-    font-size: 22px;
-    font-weight: 800;
-    letter-spacing: -0.4px;
-    color: #ffffff;
-}
-
-.wp-thumb-btn {
-    background-color: transparent;
-    border: 2px solid rgba(255, 255, 255, 0.14);
-    border-radius: 14px;
-    padding: 0px;
-    transition: all 220ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.wp-thumb-btn:hover {
-    border-color: rgba(255, 255, 255, 0.50);
-}
-.wp-thumb-btn.selected {
-    border: 2.5px solid #ffffff;
-    box-shadow: 0 6px 22px rgba(255, 255, 255, 0.22);
-}
-.wp-thumb-clip {
-    border-radius: 12px;
-}
-.wp-thumb-scrim {
-    background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.0) 35%, rgba(0, 0, 0, 0.82) 100%);
-    padding: 6px 8px;
-}
-
-.wp-tag {
-    background-color: rgba(0, 0, 0, 0.56);
-    border: 1px solid rgba(255, 255, 255, 0.24);
-    border-radius: 999px;
-    padding: 3px 10px;
-    font-size: 10.5px;
-    font-weight: 800;
-    color: #ffffff;
-}
-.wp-tag.active-tag {
-    background-color: #ffffff;
-    color: #080a0f;
-    border-color: #ffffff;
-}
-.wp-name {
-    font-size: 13px;
-    font-weight: 700;
-    color: #ffffff;
-}
-.wp-desc {
-    font-size: 11px;
-    color: rgba(244, 246, 250, 0.66);
-}
-
-/* ── Theme Swatch & Live 2K-Backed Alacritty Sandbox ── */
-.swatch-pill {
-    border-radius: 6px;
-    min-width: 13px;
-    min-height: 22px;
-    border: 1px solid rgba(255, 255, 255, 0.22);
-}
-
-.alac-stage {
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 16px;
-    min-height: 116px;
-}
-.alac-win {
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    border-radius: 12px;
-    padding: 10px 14px;
-    margin: 12px 18px;
-    font-family: "JetBrainsMono Nerd Font", "JetBrains Mono", monospace;
-    font-size: 11.5px;
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
-    transition: background-color 240ms ease;
-}
-.alac-win.op-65 { background-color: rgba(11, 13, 18, 0.46); }
-.alac-win.op-75 { background-color: rgba(11, 13, 18, 0.65); }
-.alac-win.op-90 { background-color: rgba(11, 13, 18, 0.86); }
-.alac-win.op-100 { background-color: rgba(11, 13, 18, 0.99); }
-
-/* ── Bar Studio 16:9 Live Screen ── */
-.studio-screen {
-    border: 1.5px solid rgba(255, 255, 255, 0.20);
-    border-radius: 20px;
-    min-height: 214px;
-    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
-}
-.mini-bar {
-    background-color: rgba(12, 14, 20, 0.84);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-    padding: 7px 14px;
-    transition: all 260ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.mini-bar.pill {
-    margin: 10px 16px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.24);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
-}
-.mini-bar.glass { background-color: rgba(16, 20, 28, 0.46); }
-.mini-bar.solid { background-color: rgba(10, 11, 16, 0.98); }
-
-.mini-chip {
-    background-color: rgba(255, 255, 255, 0.13);
-    border-radius: 999px;
-    padding: 2px 8px;
-    font-size: 10px;
-    font-weight: 700;
-    color: #f4f6fa;
-}
-.mini-ws-active {
-    background-color: #ffffff;
-    border-radius: 999px;
-    min-width: 22px;
-    min-height: 6px;
-}
-.mini-ws {
-    background-color: rgba(255, 255, 255, 0.30);
-    border-radius: 999px;
-    min-width: 6px;
-    min-height: 6px;
-}
-.mini-window {
-    background-color: rgba(10, 12, 18, 0.62);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    border-radius: 13px;
-    padding: 11px 15px;
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
-}
-.mini-dock {
-    background-color: rgba(12, 14, 20, 0.58);
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    border-radius: 15px;
-    padding: 6px 14px;
-    margin-bottom: 10px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
-}
-.mini-dock-dot {
-    background-color: rgba(255, 255, 255, 0.88);
-    border-radius: 5px;
-    min-width: 15px;
-    min-height: 15px;
-}
-
-/* ── 3D Backlit Mechanical Keycaps ── */
-.key-card {
-    background-color: rgba(255, 255, 255, 0.048);
-    border: 1px solid rgba(255, 255, 255, 0.10);
-    border-radius: 15px;
-    padding: 11px 14px;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-    transition: all 220ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.key-card:hover {
-    background-color: rgba(255, 255, 255, 0.10);
-    border-color: rgba(255, 255, 255, 0.28);
-}
-.key-card.checked {
-    background-color: rgba(255, 255, 255, 0.15);
-    border-color: rgba(255, 255, 255, 0.90);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 4px 20px rgba(255, 255, 255, 0.14);
-}
-.keycap {
-    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.05) 100%);
-    border: 1px solid rgba(255, 255, 255, 0.28);
-    border-bottom: 3px solid rgba(255, 255, 255, 0.38);
-    border-radius: 8px;
-    padding: 3px 10px;
-    font-family: "JetBrainsMono Nerd Font", "JetBrains Mono", monospace;
-    font-size: 11.5px;
-    font-weight: 800;
-    color: #ffffff;
-}
-.key-desc {
-    font-size: 12px;
-    color: rgba(244, 246, 250, 0.88);
-}
-
-.action-card {
-    background-color: rgba(255, 255, 255, 0.055);
-    border: 1px solid rgba(255, 255, 255, 0.11);
-    border-radius: 16px;
-    padding: 14px 16px;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
-    transition: all 220ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.action-card:hover {
-    background-color: rgba(255, 255, 255, 0.13);
-    border-color: rgba(255, 255, 255, 0.34);
-}
-
-/* ── Floating Footer ── */
-.stage-footer {
-    padding: 10px 26px 18px 26px;
-}
-
-progressbar trough {
-    background-color: rgba(255, 255, 255, 0.10);
-    border-radius: 999px;
-    min-height: 4px;
-}
-progressbar progress {
-    background-color: #ffffff;
-    border-radius: 999px;
-    min-height: 4px;
-}
-
-.primary-btn {
-    background-color: #ffffff;
-    color: #080a0f;
-    border-radius: 999px;
-    padding: 10px 26px;
-    font-size: 13px;
-    font-weight: 800;
     border: none;
-    box-shadow: 0 6px 24px rgba(255, 255, 255, 0.24);
-    transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.primary-btn:hover {
-    background-color: #e8ecf4;
-    box-shadow: 0 8px 30px rgba(255, 255, 255, 0.34);
-}
+    border-radius: 0px;
+    min-height: 3px;
+    padding: 0px;
+    transition: background-color 260ms ease;
+}}
+.seg-btn:hover {{
+    background-color: rgba({ri}, {gi}, {bi}, 0.55);
+}}
+.seg-btn.active {{
+    background-color: {accent};
+}}
 
-.secondary-btn {
-    background-color: rgba(255, 255, 255, 0.07);
-    color: #f4f6fa;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    border-radius: 999px;
+/* Typography */
+.wordmark {{
+    font-size: 62px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    color: {accent};
+    transition: color 260ms ease;
+}}
+.page-h {{
+    font-size: 32px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: {accent};
+    transition: color 260ms ease;
+}}
+.sub-t {{
+    font-size: 13.5px;
+    color: rgba(240, 243, 248, 0.78);
+}}
+.lbl-sec {{
+    font-size: 12.5px;
+    font-weight: 600;
+    color: rgba(240, 243, 248, 0.72);
+}}
+
+/* Crisp Saltator rectangular flat-glass buttons */
+.s-btn {{
+    background-color: rgba(14, 16, 20, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 2px;
+    padding: 10px 18px;
+    font-size: 13px;
+    font-weight: 600;
+    color: rgba(240, 243, 248, 0.86);
+    transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}}
+.s-btn:hover {{
+    background-color: rgba(28, 32, 40, 0.76);
+    border-color: rgba({ri}, {gi}, {bi}, 0.65);
+    color: #ffffff;
+}}
+.s-btn.selected {{
+    background-color: {accent};
+    border: 1px solid {accent};
+    color: #0b0d11;
+    font-weight: 800;
+}}
+
+.s-btn-sm {{
+    background-color: rgba(14, 16, 20, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 2px;
+    padding: 7px 14px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: rgba(240, 243, 248, 0.84);
+    transition: all 180ms ease;
+}}
+.s-btn-sm:hover {{
+    background-color: rgba(30, 34, 42, 0.78);
+    border-color: rgba({ri}, {gi}, {bi}, 0.70);
+    color: #ffffff;
+}}
+.s-btn-sm.selected {{
+    background-color: {accent};
+    border: 1px solid {accent};
+    color: #0b0d11;
+    font-weight: 800;
+}}
+
+.s-ghost {{
+    background-color: rgba(14, 16, 20, 0.48);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 2px;
     padding: 9px 18px;
     font-size: 12.5px;
     font-weight: 600;
-    transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.secondary-btn:hover {
-    background-color: rgba(255, 255, 255, 0.16);
-    border-color: rgba(255, 255, 255, 0.32);
-}
+    color: rgba(240, 243, 248, 0.68);
+    transition: all 180ms ease;
+}}
+.s-ghost:hover {{
+    background-color: rgba(28, 32, 40, 0.72);
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.24);
+}}
 
-.toast-pill {
-    background-color: rgba(255, 255, 255, 0.96);
-    color: #080a0f;
-    border-radius: 999px;
-    padding: 6px 18px;
-    font-size: 12px;
+.s-primary {{
+    background-color: {accent};
+    border: 1px solid {accent};
+    border-radius: 2px;
+    padding: 9px 24px;
+    font-size: 13px;
     font-weight: 800;
-    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
-}
+    color: #0b0d11;
+    transition: all 180ms ease;
+}}
+.s-primary:hover {{
+    opacity: 0.90;
+}}
+
+/* Wallpaper Grid Tiles */
+.wp-tile {{
+    background-color: rgba(12, 14, 18, 0.56);
+    border: 2px solid rgba(255, 255, 255, 0.14);
+    border-radius: 3px;
+    padding: 0px;
+    transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}}
+.wp-tile:hover {{
+    border-color: rgba({ri}, {gi}, {bi}, 0.72);
+}}
+.wp-tile.selected {{
+    border: 2.5px solid {accent};
+    box-shadow: 0 0 22px rgba({ri}, {gi}, {bi}, 0.35);
+}}
+.wp-tile-label {{
+    background-image: linear-gradient(180deg, rgba(0,0,0,0) 35%, rgba(0,0,0,0.82) 100%);
+    padding: 6px 9px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #ffffff;
+}}
+
+/* Framed Live Desktop Preview (Bar Studio & Widgets Customizer) */
+.preview-frame {{
+    border: 1.5px solid rgba({ri}, {gi}, {bi}, 0.72);
+    border-radius: 2px;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+}}
+
+/* Editorial Saltator Keys-to-Know rows */
+.k-row {{
+    background-color: transparent;
+    border: none;
+    border-radius: 2px;
+    padding: 6px 10px;
+    transition: background-color 160ms ease;
+}}
+.k-row:hover {{
+    background-color: rgba(255, 255, 255, 0.06);
+}}
+.k-cap {{
+    background-color: rgba(14, 16, 20, 0.68);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-bottom: 2px solid rgba(255, 255, 255, 0.42);
+    border-radius: 2px;
+    padding: 4px 11px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #f4f6fa;
+}}
+.k-row.hit .k-cap {{
+    background-color: {accent};
+    border-color: {accent};
+    color: #0b0d11;
+}}
+.k-desc {{
+    font-size: 13.5px;
+    color: rgba(240, 243, 248, 0.84);
+}}
+.k-row.hit .k-desc {{
+    color: {accent};
+}}
 """
 
 
-class ChorosWelcomeWindow(Adw.ApplicationWindow):
-    def __init__(self, app: Adw.Application, de: str, lang: str):
+class ChorosSaltatorWindow(Adw.ApplicationWindow):
+    def __init__(self, app: Adw.Application, de: str, lang: str, start_step: int = 0, windowed: bool = False):
         super().__init__(application=app)
         self.de = de
         self.lang = lang
         self.sys_info = get_sys_info()
-        self.step = 0
-        self.visited = {0}
+        self.step = max(0, min(4, start_step))
         self.selected_wp = "choros-dark.jpg"
-        self.theme_mode = "dark"
-        self.theme_scheme = "m3-monochrome"
-        self.alacritty_opacity = 0.75
-        self.glass_level = 1  # 0=ultra(28%), 1=frosted(42%), 2=smoked(66%)
-        self.bar_state = {
-            "pos": "top" if de in ("hyprland", "gnome") else "bottom",
-            "style": "full",
-            "opacity": 0.92,
-            "dock": False,
-            "size": 44 if de == "kde" else 36,
+        self.dark_mode = "dark"
+        self.color_mode = "mono"
+        self.accent = "#e6eaf2"
+        self.hit_keys: set[str] = set()
+        self.state = {
+            "de": de,
+            "accent": self.accent,
+            "bar_pos": "top" if de in ("hyprland", "gnome") else "bottom",
+            "bar_style": "strip",
+            "dock_pos": "bottom",
+            "dock_mode": "empty",
+            "panel_size": 42 if de == "kde" else 34,
             "win_btns": "right",
             "clock_extra": True,
+            "w_clock": True,
+            "w_cal": True,
+            "w_wave": True,
+            "w_stats": True,
+            "rounding": 12,
+            "gaps": 12,
+            "blur": "glass",
+            "alac_op": 0.75,
         }
-        self.checked_keys: set[str] = set()
-        self.toast_timer_id = None
-        self._prog_anim = None
 
-        self.set_default_size(1060, 690)
-        self.set_size_request(900, 620)
         self.set_title(self.t("app_title"))
+        self.set_default_size(1280, 760)
+        if not windowed:
+            self.fullscreen()
 
-        provider = Gtk.CssProvider()
-        provider.load_from_string(CSS)
+        self._css_prov = Gtk.CssProvider()
         Gtk.StyleContext.add_provider_for_display(
-            Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            Gdk.Display.get_default(), self._css_prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
         )
+        self._apply_accent_css()
 
-        # Keyboard & pointer tracking for live spotlight + key trainer
         key_ctrl = Gtk.EventControllerKey()
         key_ctrl.connect("key-pressed", self.on_key_pressed)
         self.add_controller(key_ctrl)
 
-        motion_ctrl = Gtk.EventControllerMotion()
-        motion_ctrl.connect("motion", self._on_pointer_move)
-        self.add_controller(motion_ctrl)
+        # Full-bleed live wallpaper background + subtle floating motes + dark glass scrim
+        self.root_overlay = Gtk.Overlay()
+        self.bg_pic = Gtk.Picture()
+        self.bg_pic.set_content_fit(Gtk.ContentFit.COVER)
+        self.bg_pic.set_can_shrink(True)
+        self.root_overlay.set_child(self.bg_pic)
 
-        self.shell_overlay = Gtk.Overlay()
-        self.shell_overlay.add_css_class("monolith-frame")
-        self.ambient = AmbientGlassCanvas()
-        self.shell_overlay.set_child(self.ambient)
+        self.motes = FloatingMotesCanvas()
+        self.root_overlay.add_overlay(self.motes)
 
-        self.main_split = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
-        self.shell_overlay.add_overlay(self.main_split)
+        self.scrim = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.scrim.add_css_class("scrim-layer")
+        self.root_overlay.add_overlay(self.scrim)
 
-        self.toast_lbl = Gtk.Label(label=self.t("applied_toast"))
-        self.toast_lbl.add_css_class("toast-pill")
-        self.toast_lbl.set_halign(Gtk.Align.CENTER)
-        self.toast_lbl.set_valign(Gtk.Align.END)
-        self.toast_lbl.set_margin_bottom(22)
-        self.toast_lbl.set_visible(False)
-        self.shell_overlay.add_overlay(self.toast_lbl)
-
-        self.set_content(self.shell_overlay)
+        self.set_content(self.root_overlay)
+        self._refresh_bg_picture()
         self.build_ui()
 
-    def t(self, key: str):
-        return I18N[self.lang][key]
+    def t(self, k: str) -> str:
+        return I18N[self.lang][k]
 
-    def _on_pointer_move(self, _ctrl, x: float, y: float) -> None:
-        w = max(1, self.get_width())
-        h = max(1, self.get_height())
-        self.ambient.set_cursor_norm(x / w, y / h)
+    def _apply_accent_css(self) -> None:
+        self.state["accent"] = self.accent
+        self._css_prov.load_from_string(build_dynamic_css(self.accent))
+        if hasattr(self, "motes"):
+            self.motes.set_accent(self.accent)
+        for attr in ("bar_canvas", "widgets_canvas"):
+            w = getattr(self, attr, None)
+            if w is not None:
+                w.queue_draw()
 
-    def cycle_glass(self, _btn) -> None:
-        self.glass_level = (self.glass_level + 1) % 3
-        self.remove_css_class("glass-ultra")
-        self.remove_css_class("glass-smoked")
-        labels = ["Ultra 28%", "Frosted 42%", "Smoked 66%"]
-        if self.glass_level == 0:
-            self.add_css_class("glass-ultra")
-        elif self.glass_level == 2:
-            self.add_css_class("glass-smoked")
-        self.show_toast(f"{self.t('glass_lbl')}: {labels[self.glass_level]}")
+    def _refresh_bg_picture(self) -> None:
+        p = find_wallpaper(self.selected_wp)
+        if p:
+            self.bg_pic.set_filename(str(p))
+            for attr in ("bar_bg_pic", "widgets_bg_pic"):
+                w = getattr(self, attr, None)
+                if w is not None:
+                    w.set_filename(str(p))
+
+    def _recompute_accent(self) -> None:
+        if self.color_mode == "mono":
+            self.accent = "#e8ecf4"
+        else:
+            meta_fb = next((fb for fn, _, fb in WALLPAPERS if fn == self.selected_wp), "#a9c5f2")
+            self.accent = extract_accent_hex(find_wallpaper(self.selected_wp), fallback=meta_fb)
+        self._apply_accent_css()
 
     def build_ui(self) -> None:
-        child = self.main_split.get_first_child()
-        while child is not None:
-            nxt = child.get_next_sibling()
-            self.main_split.remove(child)
-            child = nxt
+        ch = self.scrim.get_first_child()
+        while ch is not None:
+            nxt = ch.get_next_sibling()
+            self.scrim.remove(ch)
+            ch = nxt
 
-        # ── Left Glass Rail ──
-        rail_handle = Gtk.WindowHandle()
-        rail = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        rail.add_css_class("glass-rail")
-        rail.set_size_request(218, -1)
-        rail_handle.set_child(rail)
+        # ── Top 5-segment horizontal progress line ──
+        top_wrap = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        top_wrap.set_halign(Gtk.Align.CENTER)
+        top_wrap.set_margin_top(28)
+        top_wrap.set_margin_bottom(12)
+        self.seg_btns: list[Gtk.Button] = []
+        for idx in range(5):
+            sb = Gtk.Button()
+            sb.add_css_class("seg-btn")
+            sb.set_size_request(76, 3)
+            sb.connect("clicked", lambda _, i=idx: self.go_step(i))
+            top_wrap.append(sb)
+            self.seg_btns.append(sb)
+        self.scrim.append(top_wrap)
 
-        brand_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        brand_row.set_margin_bottom(14)
-        brand_row.set_margin_start(4)
-        logo_path = find_logo()
-        if logo_path:
-            pic = Gtk.Image.new_from_file(str(logo_path))
-            pic.set_pixel_size(28)
-            brand_row.append(pic)
-        b_txt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
-        l_b = Gtk.Label(label="ChorOS")
-        l_b.add_css_class("rail-brand")
-        l_b.set_xalign(0)
-        l_s = Gtk.Label(label=self.sys_info["version"])
-        l_s.add_css_class("rail-sub")
-        l_s.set_xalign(0)
-        b_txt.append(l_b)
-        b_txt.append(l_s)
-        brand_row.append(b_txt)
-        rail.append(brand_row)
-
-        self.rail_btns: list[Gtk.Button] = []
-        for idx, (num, title, subtitle) in enumerate(self.t("steps")):
-            btn = Gtk.Button()
-            btn.add_css_class("rail-step")
-            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-            ln = Gtk.Label(label=num)
-            ln.add_css_class("rail-num")
-            ln.set_valign(Gtk.Align.CENTER)
-            row.append(ln)
-            tc = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
-            lt = Gtk.Label(label=title)
-            lt.add_css_class("rail-title")
-            lt.set_xalign(0)
-            ld = Gtk.Label(label=subtitle)
-            ld.add_css_class("rail-desc")
-            ld.set_xalign(0)
-            tc.append(lt)
-            tc.append(ld)
-            row.append(tc)
-            btn.set_child(row)
-            btn.connect("clicked", lambda _, i=idx: self.go_step(i))
-            rail.append(btn)
-            self.rail_btns.append(btn)
-
-        sp = Gtk.Box()
-        sp.set_vexpand(True)
-        rail.append(sp)
-
-        # Bottom rail utilities (Glass opacity + Language)
-        util_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        glass_btn = Gtk.Button(label="◈ " + self.t("glass_lbl"))
-        glass_btn.add_css_class("pill-chip")
-        glass_btn.set_hexpand(True)
-        glass_btn.connect("clicked", self.cycle_glass)
-        util_row.append(glass_btn)
-
-        lang_btn = Gtk.Button(label="RU/EN")
-        lang_btn.add_css_class("pill-chip")
-        lang_btn.connect("clicked", self.toggle_lang)
-        util_row.append(lang_btn)
-        rail.append(util_row)
-
-        self.main_split.append(rail_handle)
-
-        # ── Right Stage Column ──
-        stage = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        stage.set_hexpand(True)
-        stage.set_vexpand(True)
-
-        # Draggable top micro-bar (DE pill + close button)
-        top_handle = Gtk.WindowHandle()
-        top_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        top_row.add_css_class("stage-top")
-        top_handle.set_child(top_row)
-
-        de_pill = Gtk.Label(label=f"●  {DE_LABELS.get(self.de, self.de)}")
-        de_pill.add_css_class("pill-chip")
-        top_row.append(de_pill)
-
-        sp_t = Gtk.Box()
-        sp_t.set_hexpand(True)
-        top_row.append(sp_t)
-
-        close_btn = Gtk.Button(label="✕")
-        close_btn.add_css_class("close-dot")
-        close_btn.connect("clicked", lambda _: self.finish_and_close())
-        top_row.append(close_btn)
-        stage.append(top_handle)
-
-        # Animated page stack
+        # ── Center animated Stack ──
         self.stack = Gtk.Stack()
         self.stack.set_vexpand(True)
         self.stack.set_hexpand(True)
-        self.stack.set_transition_type(Gtk.StackTransitionType.SLIDE_UP_DOWN)
-        self.stack.set_transition_duration(360)
+        self.stack.set_transition_type(Gtk.StackTransitionType.SLIDE_LEFT_RIGHT)
+        self.stack.set_transition_duration(320)
 
         self.stack.add_named(self.make_welcome_page(), "p0")
-        self.stack.add_named(self.make_wallpapers_page(), "p1")
-        self.stack.add_named(self.make_theme_page(), "p2")
-        self.stack.add_named(self.make_bar_page(), "p3")
+        self.stack.add_named(self.make_wallpaper_page(), "p1")
+        self.stack.add_named(self.make_bar_page(), "p2")
+        self.stack.add_named(self.make_desktop_page(), "p3")
         self.stack.add_named(self.make_keys_page(), "p4")
-        self.stack.add_named(self.make_done_page(), "p5")
-        stage.append(self.stack)
+        self.scrim.append(self.stack)
 
-        # Floating translucent footer
-        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
-        footer.add_css_class("stage-footer")
+        # ── Minimal floating bottom navigation (exact Saltator corners!) ──
+        bot = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        bot.set_margin_start(44)
+        bot.set_margin_end(44)
+        bot.set_margin_bottom(30)
+        bot.set_margin_top(10)
+
+        self.bot_left_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        bot.append(self.bot_left_box)
+
+        sp = Gtk.Box()
+        sp.set_hexpand(True)
+        bot.append(sp)
 
         self.btn_back = Gtk.Button(label=self.t("back"))
-        self.btn_back.add_css_class("secondary-btn")
+        self.btn_back.add_css_class("s-ghost")
         self.btn_back.connect("clicked", lambda _: self.go_step(self.step - 1))
-        footer.append(self.btn_back)
+        bot.append(self.btn_back)
 
-        self.progress_bar = Gtk.ProgressBar()
-        self.progress_bar.set_hexpand(True)
-        self.progress_bar.set_valign(Gtk.Align.CENTER)
-        footer.append(self.progress_bar)
+        self.btn_next = Gtk.Button(label=self.t("lets_go"))
+        self.btn_next.add_css_class("s-primary")
+        self.btn_next.connect("clicked", self.on_next)
+        bot.append(self.btn_next)
 
-        self.btn_next = Gtk.Button(label=self.t("start_btn"))
-        self.btn_next.add_css_class("primary-btn")
-        self.btn_next.connect("clicked", self.on_next_clicked)
-        footer.append(self.btn_next)
-        stage.append(footer)
-
-        self.main_split.append(stage)
+        self.scrim.append(bot)
         self.go_step(self.step, animate=False)
 
-    def show_toast(self, text: str | None = None) -> None:
-        self.toast_lbl.set_label(text or self.t("applied_toast"))
-        self.toast_lbl.set_visible(True)
-        if self.toast_timer_id is not None:
-            GLib.source_remove(self.toast_timer_id)
-        self.toast_timer_id = GLib.timeout_add(1650, self._hide_toast)
+    def _rebuild_bot_left(self) -> None:
+        ch = self.bot_left_box.get_first_child()
+        while ch is not None:
+            nxt = ch.get_next_sibling()
+            self.bot_left_box.remove(ch)
+            ch = nxt
 
-    def _hide_toast(self) -> bool:
-        self.toast_lbl.set_visible(False)
-        self.toast_timer_id = None
-        return False
+        if self.step < 4:
+            b = Gtk.Button(label=self.t("skip"))
+            b.add_css_class("s-ghost")
+            b.connect("clicked", lambda _: self.finish_and_close())
+            self.bot_left_box.append(b)
+        else:
+            b_set = Gtk.Button(label=self.t("open_settings"))
+            b_set.add_css_class("s-ghost")
+            b_set.connect("clicked", lambda _: open_de_settings(self.de))
+            self.bot_left_box.append(b_set)
 
-    def toggle_lang(self, _btn) -> None:
-        self.lang = "en" if self.lang == "ru" else "ru"
-        self.set_title(self.t("app_title"))
-        self.build_ui()
+            b_upd = Gtk.Button(label=self.t("open_update"))
+            b_upd.add_css_class("s-ghost")
+            b_upd.connect("clicked", lambda _: run_bg(["alacritty", "-e", "/usr/local/bin/choros-update", "--pause"]))
+            self.bot_left_box.append(b_upd)
 
-    def _animate_progress(self, target_val: float, animate: bool) -> None:
-        if not animate:
-            self.progress_bar.set_fraction(target_val)
-            return
-        start_val = self.progress_bar.get_fraction()
-        target = Adw.CallbackAnimationTarget.new(lambda v: self.progress_bar.set_fraction(v))
-        anim = Adw.TimedAnimation.new(self.progress_bar, start_val, target_val, 360, target)
-        anim.set_easing(Adw.Easing.EASE_OUT_CUBIC)
-        self._prog_anim = anim
-        anim.play()
+            if Path("/opt/zapret-discord-youtube-linux/service.sh").exists():
+                b_zap = Gtk.Button(label=self.t("open_zapret"))
+                b_zap.add_css_class("s-ghost")
+                b_zap.connect("clicked", lambda _: run_bg(["alacritty", "--working-directory", "/opt/zapret-discord-youtube-linux", "-e", "bash", "-c", './service.sh; echo ""; read -r -p "Enter..."']))
+                self.bot_left_box.append(b_zap)
 
     def go_step(self, idx: int, animate: bool = True) -> None:
-        idx = max(0, min(5, idx))
-        self.stack.set_transition_duration(360 if animate else 0)
+        idx = max(0, min(4, idx))
+        self.stack.set_transition_duration(320 if animate else 0)
         self.step = idx
-        self.visited.add(idx)
         self.stack.set_visible_child_name(f"p{idx}")
 
-        for i, btn in enumerate(self.rail_btns):
-            btn.remove_css_class("active")
-            btn.remove_css_class("visited")
-            if i == idx:
-                btn.add_css_class("active")
-            elif i in self.visited:
-                btn.add_css_class("visited")
+        for i, sb in enumerate(self.seg_btns):
+            sb.remove_css_class("active")
+            if i <= idx:
+                sb.add_css_class("active")
 
         self.btn_back.set_visible(idx > 0)
         if idx == 0:
-            self.btn_next.set_label(self.t("start_btn"))
-        elif idx == 5:
-            self.btn_next.set_label(self.t("finish_btn"))
+            self.btn_next.set_label(self.t("lets_go"))
+        elif idx == 4:
+            self.btn_next.set_label(self.t("done"))
         else:
             self.btn_next.set_label(self.t("next"))
+        self._rebuild_bot_left()
 
-        self._animate_progress((idx + 1) / 6.0, animate)
-
-    def on_next_clicked(self, _btn) -> None:
-        if self.step < 5:
+    def on_next(self, _btn) -> None:
+        if self.step < 4:
             self.go_step(self.step + 1)
         else:
             self.finish_and_close()
 
     def finish_and_close(self) -> None:
         STATE_DIR.mkdir(parents=True, exist_ok=True)
-        show_again = getattr(self, "chk_show_next", None)
-        if show_again and show_again.get_active():
+        chk = getattr(self, "chk_show_next", None)
+        if chk and chk.get_active():
             if DONE_FLAG.exists():
                 DONE_FLAG.unlink()
         else:
             DONE_FLAG.write_text("done\n")
         self.close()
 
-    # ── Page 0: Cinematic Orbital Welcome ─────────────────────────────────────
+    def set_lang(self, lang: str) -> None:
+        if lang == self.lang:
+            return
+        self.lang = lang
+        self.set_title(self.t("app_title"))
+        self.build_ui()
+
+    # ── Step 0: Exact Saltator Centered Welcome ───────────────────────────────
     def make_welcome_page(self) -> Gtk.Widget:
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
-        box.set_margin_top(18)
-        box.set_margin_bottom(14)
-        box.set_margin_start(32)
-        box.set_margin_end(32)
         box.set_valign(Gtk.Align.CENTER)
+        box.set_halign(Gtk.Align.CENTER)
 
-        hero = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=28)
-        hero.set_valign(Gtk.Align.CENTER)
-
-        # Orbiting halo + ChorOS emblem (exact pixel size + optical vertical centering)
-        emblem_ov = Gtk.Overlay()
-        emblem_ov.set_size_request(144, 144)
-        emblem_ov.set_halign(Gtk.Align.CENTER)
-        emblem_ov.set_valign(Gtk.Align.CENTER)
-        emblem_ov.set_child(EmblemOrbitCanvas())
         logo_path = find_logo()
         if logo_path:
-            pic = Gtk.Image.new_from_file(str(logo_path))
-            pic.set_pixel_size(64)
-            pic.set_halign(Gtk.Align.CENTER)
-            pic.set_valign(Gtk.Align.CENTER)
-            pic.set_margin_bottom(7)
-            emblem_ov.add_overlay(pic)
-        hero.append(emblem_ov)
+            img = Gtk.Image.new_from_file(str(logo_path))
+            img.set_pixel_size(64)
+            img.set_halign(Gtk.Align.CENTER)
+            box.append(img)
 
-        txt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        txt.set_valign(Gtk.Align.CENTER)
-        k = Gtk.Label(label=f"{self.t('welcome_kicker')} · {self.sys_info['version']}")
-        k.add_css_class("kicker")
-        k.set_xalign(0)
-        txt.append(k)
-
-        title = Gtk.Label(label=self.t("welcome_h"))
-        title.add_css_class("hero-title")
-        title.set_xalign(0)
-        txt.append(title)
+        wm = Gtk.Label(label="choros")
+        wm.add_css_class("wordmark")
+        box.append(wm)
 
         sub = Gtk.Label(label=self.t("welcome_sub"))
-        sub.add_css_class("page-sub")
-        sub.set_wrap(True)
-        sub.set_xalign(0)
-        txt.append(sub)
-        hero.append(txt)
-        box.append(hero)
-
-        # System telemetry glass bento strip
-        grid = Gtk.Grid()
-        grid.set_column_spacing(12)
-        grid.set_column_homogeneous(True)
-        for col, (lbl, val) in enumerate([
-            (self.t("de_detected"), DE_LABELS.get(self.de, self.de)),
-            (self.t("browser_lbl"), self.sys_info["browser"]),
-            (self.t("kernel_lbl"), self.sys_info["kernel"]),
-        ]):
-            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-            card.add_css_class("bento-card")
-            lk = Gtk.Label(label=lbl)
-            lk.add_css_class("section-lbl")
-            lk.set_xalign(0)
-            lv = Gtk.Label(label=val)
-            lv.add_css_class("wp-name")
-            lv.set_xalign(0)
-            lv.set_ellipsize(3)
-            card.append(lk)
-            card.append(lv)
-            grid.attach(card, col, 0, 1, 1)
-        box.append(grid)
-
-        # 2x2 Quick Jump Bento Deck
-        bento = Gtk.Grid()
-        bento.set_column_spacing(12)
-        bento.set_row_spacing(12)
-        bento.set_column_homogeneous(True)
-        feats = (
-            [("🖼", "Обои ChorOS 2K", "5 фирменных в 2560×1440", 1),
-             ("🎨", "Тема и стекло", "M3 Monochrome + Alacritty", 2),
-             ("◫", "Студия панели", f"Живая настройка {DE_LABELS[self.de]}", 3),
-             ("⌨", "Тренажёр клавиш", "Главные хоткеи системы", 4)]
-            if self.lang == "ru"
-            else [("🖼", "2K Wallpapers", "5 curated 2560×1440 backdrops", 1),
-                  ("🎨", "Theme & Glass", "M3 Monochrome + Alacritty", 2),
-                  ("◫", "Bar Studio", f"Live {DE_LABELS[self.de]} layout", 3),
-                  ("⌨", "Key Trainer", "Interactive shortcut deck", 4)]
-        )
-        for idx, (ico, h_txt, d_txt, step_idx) in enumerate(feats):
-            b = Gtk.Button()
-            b.add_css_class("choice-btn")
-            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-            il = Gtk.Label(label=ico)
-            il.set_size_request(28, 28)
-            row.append(il)
-            tc = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-            l1 = Gtk.Label(label=h_txt)
-            l1.add_css_class("wp-name")
-            l1.set_xalign(0)
-            l2 = Gtk.Label(label=d_txt)
-            l2.add_css_class("wp-desc")
-            l2.set_xalign(0)
-            tc.append(l1)
-            tc.append(l2)
-            row.append(tc)
-            b.set_child(row)
-            b.connect("clicked", lambda _, s=step_idx: self.go_step(s))
-            bento.attach(b, idx % 2, idx // 2, 1, 1)
-        box.append(bento)
-        return box
-
-    # ── Page 1: Cinema 2K Wallpaper Stage + Filmstrip ─────────────────────────
-    def make_wallpapers_page(self) -> Gtk.Widget:
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        box.set_margin_top(10)
-        box.set_margin_bottom(10)
-        box.set_margin_start(28)
-        box.set_margin_end(28)
-
-        h = Gtk.Label(label=self.t("wp_title"))
-        h.add_css_class("page-title")
-        h.set_xalign(0)
-        box.append(h)
-
-        sub = Gtk.Label(label=self.t("wp_sub"))
-        sub.add_css_class("page-sub")
-        sub.set_xalign(0)
-        sub.set_wrap(True)
+        sub.add_css_class("sub-t")
         box.append(sub)
 
-        # Giant cinema stage preview
-        self.wp_hero = Gtk.Overlay()
-        self.wp_hero.add_css_class("wp-hero-stage")
-        self.wp_hero.set_overflow(Gtk.Overflow.HIDDEN)
-        self.wp_hero.set_vexpand(True)
-        box.append(self.wp_hero)
+        lang_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        lang_row.set_halign(Gtk.Align.CENTER)
+        lang_row.set_margin_top(12)
+        for code, lbl in (("ru", "Русский"), ("en", "English")):
+            b = Gtk.Button(label=lbl)
+            b.add_css_class("s-btn")
+            b.set_size_request(196, 46)
+            if self.lang == code:
+                b.add_css_class("selected")
+            b.connect("clicked", lambda _, c=code: self.set_lang(c))
+            lang_row.append(b)
+        box.append(lang_row)
 
-        # 5-card glass filmstrip
-        strip = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        strip.set_homogeneous(True)
-        self.wp_btns: dict[str, Gtk.Button] = {}
+        return box
 
-        for fname, title, _dru, _den in WALLPAPERS:
+    # ── Step 1: Pick a Wallpaper (Live Background + Live Color Extraction!) ───
+    def make_wallpaper_page(self) -> Gtk.Widget:
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        outer.set_valign(Gtk.Align.CENTER)
+        outer.set_halign(Gtk.Align.CENTER)
+        outer.set_size_request(940, -1)
+
+        h = Gtk.Label(label=self.t("wp_title"))
+        h.add_css_class("page-h")
+        h.set_xalign(0)
+        outer.append(h)
+
+        sub = Gtk.Label(label=self.t("wp_sub"))
+        sub.add_css_class("sub-t")
+        sub.set_xalign(0)
+        outer.append(sub)
+
+        grid = Gtk.Grid()
+        grid.set_column_spacing(14)
+        grid.set_row_spacing(14)
+        grid.set_column_homogeneous(True)
+        self.wp_tiles: dict[str, Gtk.Button] = {}
+
+        for i, (fname, title, _fb) in enumerate(WALLPAPERS):
             btn = Gtk.Button()
-            btn.add_css_class("wp-thumb-btn")
+            btn.add_css_class("wp-tile")
             if fname == self.selected_wp:
                 btn.add_css_class("selected")
 
-            clip = Gtk.Overlay()
-            clip.add_css_class("wp-thumb-clip")
-            clip.set_overflow(Gtk.Overflow.HIDDEN)
-            clip.set_size_request(120, 82)
-
-            wp_path = find_wallpaper(fname)
-            if wp_path:
-                pic = Gtk.Picture.new_for_filename(str(wp_path))
+            ov = Gtk.Overlay()
+            ov.set_overflow(Gtk.Overflow.HIDDEN)
+            ov.set_size_request(280, 152)
+            p = find_wallpaper(fname)
+            if p:
+                pic = Gtk.Picture.new_for_filename(str(p))
                 pic.set_content_fit(Gtk.ContentFit.COVER)
                 pic.set_can_shrink(True)
-                clip.set_child(pic)
+                ov.set_child(pic)
+            lbl = Gtk.Label(label=title)
+            lbl.add_css_class("wp-tile-label")
+            lbl.set_xalign(0)
+            lbl.set_valign(Gtk.Align.END)
+            lbl.set_hexpand(True)
+            ov.add_overlay(lbl)
+            btn.set_child(ov)
+            btn.connect("clicked", lambda _, f=fname: self.pick_wallpaper(f))
+            self.wp_tiles[fname] = btn
+            grid.attach(btn, i % 3, i // 3, 1, 1)
 
-            scrim = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-            scrim.add_css_class("wp-thumb-scrim")
-            scrim.set_valign(Gtk.Align.END)
-            ln = Gtk.Label(label=title)
-            ln.add_css_class("wp-name")
-            ln.set_xalign(0)
-            ln.set_ellipsize(3)
-            scrim.append(ln)
-            clip.add_overlay(scrim)
+        # 6th tile: Pick custom wallpaper file
+        b_cust = Gtk.Button(label=self.t("wp_custom"))
+        b_cust.add_css_class("wp-tile")
+        b_cust.set_size_request(280, 152)
+        b_cust.connect("clicked", self.open_custom_wallpaper_dialog)
+        grid.attach(b_cust, 2, 1, 1, 1)
+        outer.append(grid)
 
-            btn.set_child(clip)
-            btn.connect("clicked", lambda _, f=fname, n=title: self.select_wallpaper(f, n))
-            self.wp_btns[fname] = btn
-            strip.append(btn)
+        # Controls row directly below grid (just like Saltator!)
+        ctrl = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=24)
+        ctrl.set_margin_top(6)
 
-        box.append(strip)
-        self.refresh_wp_hero()
-        return box
+        mode_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.dm_btns: dict[str, Gtk.Button] = {}
+        for mk, ml in (("dark", self.t("mode_dark")), ("light", self.t("mode_light"))):
+            b = Gtk.Button(label=ml)
+            b.add_css_class("s-btn-sm")
+            if self.dark_mode == mk:
+                b.add_css_class("selected")
+            b.connect("clicked", lambda _, k=mk: self.pick_color_settings(dark=k))
+            self.dm_btns[mk] = b
+            mode_box.append(b)
+        ctrl.append(mode_box)
 
-    def refresh_wp_hero(self) -> None:
-        if hasattr(self, "_wp_hero_fg") and self._wp_hero_fg is not None:
-            self.wp_hero.remove_overlay(self._wp_hero_fg)
-            self._wp_hero_fg = None
-        if hasattr(self, "_wp_hero_badge") and self._wp_hero_badge is not None:
-            self.wp_hero.remove_overlay(self._wp_hero_badge)
-            self._wp_hero_badge = None
+        col_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.cm_btns: dict[str, Gtk.Button] = {}
+        for ck, cl in (("mono", self.t("col_mono")), ("two", self.t("col_two")), ("full", self.t("col_full"))):
+            b = Gtk.Button(label=cl)
+            b.add_css_class("s-btn-sm")
+            if self.color_mode == ck:
+                b.add_css_class("selected")
+            b.connect("clicked", lambda _, k=ck: self.pick_color_settings(cm=k))
+            self.cm_btns[ck] = b
+            col_box.append(b)
+        ctrl.append(col_box)
+        outer.append(ctrl)
 
-        meta = next((w for w in WALLPAPERS if w[0] == self.selected_wp), WALLPAPERS[0])
-        wp_path = find_wallpaper(meta[0])
-        if wp_path:
-            pic = Gtk.Picture.new_for_filename(str(wp_path))
-            pic.set_content_fit(Gtk.ContentFit.COVER)
-            pic.set_can_shrink(True)
-            self.wp_hero.set_child(pic)
+        return outer
 
-        badge = Gtk.Label(label=f"{self.t('wp_active')}  ·  2560 × 1440")
-        badge.add_css_class("wp-tag")
-        badge.add_css_class("active-tag")
-        badge.set_halign(Gtk.Align.END)
-        badge.set_valign(Gtk.Align.START)
-        badge.set_margin_top(14)
-        badge.set_margin_end(14)
-        self.wp_hero.add_overlay(badge)
-        self._wp_hero_badge = badge
-
-        scrim = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
-        scrim.add_css_class("wp-hero-scrim")
-        scrim.set_valign(Gtk.Align.END)
-        scrim.set_hexpand(True)
-        lt = Gtk.Label(label=meta[1])
-        lt.add_css_class("wp-hero-name")
-        lt.set_xalign(0)
-        ld = Gtk.Label(label=meta[2] if self.lang == "ru" else meta[3])
-        ld.add_css_class("page-sub")
-        ld.set_xalign(0)
-        scrim.append(lt)
-        scrim.append(ld)
-        self.wp_hero.add_overlay(scrim)
-        self._wp_hero_fg = scrim
-
-    def select_wallpaper(self, fname: str, title: str) -> None:
-        self.selected_wp = fname
-        for f, b in self.wp_btns.items():
+    def pick_wallpaper(self, fname_or_path: str) -> None:
+        self.selected_wp = fname_or_path
+        for f, b in self.wp_tiles.items():
             b.remove_css_class("selected")
-            if f == fname:
+            if f == fname_or_path:
                 b.add_css_class("selected")
-        self.refresh_wp_hero()
-        if hasattr(self, "preview_container"):
-            self.refresh_bar_preview()
-        if hasattr(self, "alac_bg_pic"):
-            self.refresh_alac_bg()
-        wp_path = find_wallpaper(fname)
-        if wp_path:
-            apply_wallpaper(self.de, wp_path)
-            self.show_toast(f"{self.t('wp_applied')} {title} ✓")
+        self._refresh_bg_picture()
+        # Automatically switch from monochrome if user picks a colorful wallpaper? Respect user's color_mode, or extract live!
+        if self.color_mode == "mono" and fname_or_path != "choros-dark.jpg":
+            self.pick_color_settings(cm="two")
+        else:
+            self._recompute_accent()
+        p = find_wallpaper(fname_or_path)
+        if p:
+            apply_wallpaper(self.de, p)
 
-    # ── Page 2: Atmosphere Lab + 2K-Backed Frosted Alacritty Sandbox ──────────
-    def make_theme_page(self) -> Gtk.Widget:
-        scroll = Gtk.ScrolledWindow()
-        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=13)
-        box.set_margin_top(10)
-        box.set_margin_bottom(12)
-        box.set_margin_start(28)
-        box.set_margin_end(28)
-
-        h = Gtk.Label(label=self.t("theme_title"))
-        h.add_css_class("page-title")
-        h.set_xalign(0)
-        box.append(h)
-
-        sub = Gtk.Label(label=self.t("theme_sub"))
-        sub.add_css_class("page-sub")
-        sub.set_xalign(0)
-        sub.set_wrap(True)
-        box.append(sub)
-
-        m_lbl = Gtk.Label(label=self.t("mode_lbl"))
-        m_lbl.add_css_class("section-lbl")
-        m_lbl.set_xalign(0)
-        box.append(m_lbl)
-
-        mode_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-        mode_row.set_homogeneous(True)
-        self.mode_btns: dict[str, Gtk.Button] = {}
-        for m_key, ico, m_txt in (("dark", "☾", self.t("mode_dark")), ("light", "☀", self.t("mode_light"))):
-            b = Gtk.Button(label=f"{ico}   {m_txt}")
-            b.add_css_class("choice-btn")
-            if self.theme_mode == m_key:
-                b.add_css_class("selected")
-            b.connect("clicked", lambda _, k=m_key: self.select_theme(mode=k))
-            self.mode_btns[m_key] = b
-            mode_row.append(b)
-        box.append(mode_row)
-
-        s_lbl = Gtk.Label(label=self.t("scheme_lbl"))
-        s_lbl.add_css_class("section-lbl")
-        s_lbl.set_xalign(0)
-        box.append(s_lbl)
-
-        s_grid = Gtk.Grid()
-        s_grid.set_column_spacing(10)
-        s_grid.set_row_spacing(10)
-        s_grid.set_column_homogeneous(True)
-        self.scheme_btns: dict[str, Gtk.Button] = {}
-
-        for i, (sk, sname, sdesc, swatches) in enumerate(self.get_de_schemes()):
-            b = Gtk.Button()
-            b.add_css_class("choice-btn")
-            if self.theme_scheme == sk:
-                b.add_css_class("selected")
-            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-            sw_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=3)
-            sw_box.set_valign(Gtk.Align.CENTER)
-            for col in swatches:
-                d = Gtk.Box()
-                d.add_css_class("swatch-pill")
-                cp = Gtk.CssProvider()
-                cp.load_from_string(f"box {{ background-color: {col}; }}")
-                d.get_style_context().add_provider(cp, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-                sw_box.append(d)
-            row.append(sw_box)
-
-            tc = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
-            l1 = Gtk.Label(label=sname)
-            l1.add_css_class("wp-name")
-            l1.set_xalign(0)
-            l2 = Gtk.Label(label=sdesc)
-            l2.add_css_class("wp-desc")
-            l2.set_xalign(0)
-            tc.append(l1)
-            tc.append(l2)
-            row.append(tc)
-            b.set_child(row)
-            b.connect("clicked", lambda _, k=sk: self.select_theme(scheme=k))
-            self.scheme_btns[sk] = b
-            s_grid.attach(b, i % 3, i // 3, 1, 1)
-        box.append(s_grid)
-
-        o_lbl = Gtk.Label(label=self.t("term_lbl"))
-        o_lbl.add_css_class("section-lbl")
-        o_lbl.set_xalign(0)
-        box.append(o_lbl)
-
-        op_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        op_row.set_homogeneous(True)
-        self.alac_btns: dict[float, Gtk.Button] = {}
-        for val, lbl in [
-            (0.65, "65% · " + ("Стекло" if self.lang == "ru" else "Glass")),
-            (0.75, "75% · ChorOS"),
-            (0.90, "90% · " + ("Мягко" if self.lang == "ru" else "Soft")),
-            (1.00, "100% · " + ("Плотно" if self.lang == "ru" else "Solid")),
-        ]:
-            b = Gtk.Button(label=lbl)
-            b.add_css_class("choice-btn")
-            if abs(self.alacritty_opacity - val) < 0.01:
-                b.add_css_class("selected")
-            b.connect("clicked", lambda _, v=val: self.select_alacritty_opacity(v))
-            self.alac_btns[val] = b
-            op_row.append(b)
-        box.append(op_row)
-
-        # Live Alacritty glass window floating over actual 2K ChorOS wallpaper!
-        self.alac_stage = Gtk.Overlay()
-        self.alac_stage.add_css_class("alac-stage")
-        self.alac_stage.set_overflow(Gtk.Overflow.HIDDEN)
-        self.alac_bg_pic = Gtk.Picture()
-        self.alac_bg_pic.set_content_fit(Gtk.ContentFit.COVER)
-        self.alac_bg_pic.set_size_request(-1, 116)
-        self.alac_bg_pic.set_can_shrink(True)
-        self.alac_stage.set_child(self.alac_bg_pic)
-        self.refresh_alac_bg()
-
-        self.alac_win = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        self.alac_win.add_css_class("alac-win")
-        self._apply_alac_preview_class()
-        l1 = Gtk.Label(label=f"choros@{self.de} ~ $ fastfetch")
-        l1.set_xalign(0)
-        l2 = Gtk.Label(label=f"OS      › ChorOS (Chorus Linux) {self.sys_info['version']}")
-        l2.add_css_class("wp-desc")
-        l2.set_xalign(0)
-        l3 = Gtk.Label(label=f"Kernel  › {self.sys_info['kernel']}   ·   DE › {DE_LABELS[self.de]}")
-        l3.add_css_class("wp-desc")
-        l3.set_xalign(0)
-        self.alac_win.append(l1)
-        self.alac_win.append(l2)
-        self.alac_win.append(l3)
-        self.alac_stage.add_overlay(self.alac_win)
-        box.append(self.alac_stage)
-
-        scroll.set_child(box)
-        return scroll
-
-    def refresh_alac_bg(self) -> None:
-        wp = find_wallpaper(self.selected_wp)
-        if wp and hasattr(self, "alac_bg_pic"):
-            self.alac_bg_pic.set_filename(str(wp))
-
-    def _apply_alac_preview_class(self) -> None:
-        for cls in ("op-65", "op-75", "op-90", "op-100"):
-            self.alac_win.remove_css_class(cls)
-        self.alac_win.add_css_class({0.65: "op-65", 0.75: "op-75", 0.90: "op-90", 1.00: "op-100"}.get(self.alacritty_opacity, "op-75"))
-
-    def get_de_schemes(self) -> list[tuple[str, str, str, tuple[str, str, str]]]:
-        ru = self.lang == "ru"
-        if self.de == "hyprland":
-            return [
-                ("m3-monochrome", "M3 Monochrome", "Фирменный" if ru else "Signature", ("#131313", "#737373", "#ffffff")),
-                ("m3-tonal-spot", "Tonal Spot", "Из обоев" if ru else "From wallpaper", ("#0f1c2e", "#38bdf8", "#e0f2fe")),
-                ("vibrant", "Vibrant", "Яркие акценты" if ru else "Bold accents", ("#1d1030", "#a855f7", "#f3e8ff")),
-                ("soft", "Soft", "Пастель" if ru else "Soft pastel", ("#0f2422", "#2dd4bf", "#ccfbf1")),
-                ("muted", "Muted", "Спокойная" if ru else "Calm muted", ("#161b26", "#64748b", "#cbd5e1")),
-            ]
-        if self.de == "kde":
-            return [
-                ("m3-monochrome", "ChorOS Mono", "Тёмно-серый и белый" if ru else "Dark gray & white", ("#121316", "#52525b", "#f5f5f5")),
-                ("m3-tonal-spot", "Breeze Classic", "Синий Plasma" if ru else "Classic Plasma", ("#1b1e20", "#3daee9", "#eff0f1")),
-            ]
-        if self.de == "gnome":
-            return [
-                ("m3-monochrome", "Slate Mono", "Монохром ChorOS" if ru else "ChorOS slate", ("#141518", "#6b7280", "#f3f4f6")),
-                ("m3-tonal-spot", "Ocean Blue", "Синий" if ru else "Blue accent", ("#131924", "#3584e4", "#dbeafe")),
-                ("vibrant", "Violet", "Фиолетовый" if ru else "Purple accent", ("#1c1324", "#9141ac", "#f3e8ff")),
-                ("soft", "Teal", "Бирюзовый" if ru else "Teal accent", ("#111f21", "#2190a4", "#cffafe")),
-            ]
-        return [("m3-monochrome", "Adwaita Mono", "Чистый монохром" if ru else "Clean mono", ("#141518", "#52525b", "#f3f4f6"))]
-
-    def select_theme(self, mode: str | None = None, scheme: str | None = None) -> None:
-        if mode:
-            self.theme_mode = mode
-            for k, b in self.mode_btns.items():
+    def pick_color_settings(self, dark: str | None = None, cm: str | None = None) -> None:
+        if dark:
+            self.dark_mode = dark
+            for k, b in self.dm_btns.items():
                 b.remove_css_class("selected")
-                if k == mode:
+                if k == dark:
                     b.add_css_class("selected")
-        if scheme:
-            self.theme_scheme = scheme
-            self.ambient.set_accent_rgb(SCHEME_RGB.get(scheme, (0.95, 0.96, 1.0)))
-            for k, b in self.scheme_btns.items():
+        if cm:
+            self.color_mode = cm
+            for k, b in self.cm_btns.items():
                 b.remove_css_class("selected")
-                if k == scheme:
+                if k == cm:
                     b.add_css_class("selected")
-        apply_theme(self.de, self.theme_mode, self.theme_scheme)
-        self.show_toast()
+        self._recompute_accent()
+        apply_color_mode(self.de, self.dark_mode, self.color_mode)
 
-    def select_alacritty_opacity(self, val: float) -> None:
-        self.alacritty_opacity = val
-        for k, b in self.alac_btns.items():
-            b.remove_css_class("selected")
-            if abs(k - val) < 0.01:
-                b.add_css_class("selected")
-        self._apply_alac_preview_class()
-        apply_alacritty_opacity(val)
-        self.show_toast(f"Alacritty: {int(val * 100)}% ✓")
+    def open_custom_wallpaper_dialog(self, _btn) -> None:
+        dlg = Gtk.FileDialog()
+        f = Gtk.FileFilter()
+        f.set_name("Images (JPG, PNG, WebP)")
+        for pat in ("*.jpg", "*.jpeg", "*.png", "*.webp"):
+            f.add_pattern(pat)
+        store = Gio.ListStore.new(Gtk.FileFilter)
+        store.append(f)
+        dlg.set_filters(store)
 
-    # ── Page 3: Real-Wallpaper Live Bar Studio ────────────────────────────────
+        def on_done(d, res):
+            try:
+                gfile = d.open_finish(res)
+                if gfile and gfile.get_path():
+                    self.pick_wallpaper(gfile.get_path())
+            except Exception:
+                pass
+
+        dlg.open(self, None, on_done)
+
+    # ── Step 2: Bar and Dock Studio (Exact Photo 4 Split-Screen!) ─────────────
     def make_bar_page(self) -> Gtk.Widget:
-        scroll = Gtk.ScrolledWindow()
-        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=22)
+        outer.set_valign(Gtk.Align.CENTER)
+        outer.set_halign(Gtk.Align.CENTER)
+        outer.set_size_request(980, -1)
 
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=13)
-        box.set_margin_top(10)
-        box.set_margin_bottom(12)
-        box.set_margin_start(28)
-        box.set_margin_end(28)
-
-        hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-        h = Gtk.Label(label=f"{self.t('bar_title')} · {DE_LABELS[self.de]}")
-        h.add_css_class("page-title")
+        h = Gtk.Label(label=self.t("bar_title"))
+        h.add_css_class("page-h")
         h.set_xalign(0)
-        h.set_hexpand(True)
-        hdr.append(h)
+        outer.append(h)
 
-        adv = Gtk.Button(label="⚙  " + self.t("open_adv"))
-        adv.add_css_class("pill-chip")
-        adv.set_valign(Gtk.Align.CENTER)
-        adv.connect("clicked", lambda _: open_de_settings(self.de))
-        hdr.append(adv)
-        box.append(hdr)
+        split = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=36)
+        split.set_valign(Gtk.Align.CENTER)
 
-        sub = Gtk.Label(label=self.t(f"bar_sub_{self.de}"))
-        sub.add_css_class("page-sub")
-        sub.set_xalign(0)
-        sub.set_wrap(True)
-        box.append(sub)
+        # Left: 16:9 Live Framed Desktop Preview
+        pv_ov = Gtk.Overlay()
+        pv_ov.add_css_class("preview-frame")
+        pv_ov.set_overflow(Gtk.Overflow.HIDDEN)
+        pv_ov.set_size_request(470, 275)
 
-        self.preview_container = Gtk.Overlay()
-        self.preview_container.add_css_class("studio-screen")
-        self.preview_container.set_overflow(Gtk.Overflow.HIDDEN)
-        box.append(self.preview_container)
-        self.refresh_bar_preview()
+        self.bar_bg_pic = Gtk.Picture()
+        self.bar_bg_pic.set_content_fit(Gtk.ContentFit.COVER)
+        self.bar_bg_pic.set_can_shrink(True)
+        p = find_wallpaper(self.selected_wp)
+        if p:
+            self.bar_bg_pic.set_filename(str(p))
+        pv_ov.set_child(self.bar_bg_pic)
 
-        controls = Gtk.Grid()
-        controls.set_column_spacing(12)
-        controls.set_row_spacing(12)
-        controls.set_column_homogeneous(True)
-        c_idx = 0
+        self.bar_canvas = DesktopMockupCanvas("bar", lambda: self.state)
+        pv_ov.add_overlay(self.bar_canvas)
+        split.append(pv_ov)
 
-        def add_ctrl(title, options, key):
-            nonlocal c_idx
-            col_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-            self._add_choice_row(col_box, title, options, key)
-            controls.attach(col_box, c_idx % 2, c_idx // 2, 1, 1)
-            c_idx += 1
+        # Right: Clean Saltator-style controls
+        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        right.set_valign(Gtk.Align.CENTER)
+        right.set_hexpand(True)
 
         if self.de in ("hyprland", "kde", "xfce"):
-            add_ctrl(self.t("pos_lbl"), [("top", "⬆  " + self.t("pos_top")), ("bottom", "⬇  " + self.t("pos_bottom"))], "pos")
-        if self.de in ("hyprland", "kde"):
-            add_ctrl(self.t("style_lbl"), [("full", "▬  " + self.t("style_full")), ("pill", "◯  " + self.t("style_pill"))], "style")
-        if self.de in ("hyprland", "xfce"):
-            add_ctrl(self.t("opacity_lbl"), [(0.68, self.t("op_glass")), (0.92, self.t("op_brand")), (1.0, self.t("op_solid"))], "opacity")
+            lbl_bar = Gtk.Label(label=self.t("the_bar"))
+            lbl_bar.add_css_class("lbl-sec")
+            lbl_bar.set_xalign(0)
+            right.append(lbl_bar)
+
+            pos_opts = (
+                [("bottom", self.t("pos_bottom")), ("top", self.t("pos_top")), ("left", self.t("pos_left")), ("right", self.t("pos_right"))]
+                if self.de in ("hyprland", "kde")
+                else [("bottom", self.t("pos_bottom")), ("top", self.t("pos_top"))]
+            )
+            right.append(self._make_toggle_group("bar_pos", pos_opts, self._on_bar_change))
+
+            st_opts = (
+                [("strip", self.t("st_strip")), ("islands", self.t("st_islands")), ("pills", self.t("st_pills")), ("chips", self.t("st_chips"))]
+                if self.de == "hyprland"
+                else [("strip", self.t("st_strip")), ("pills", self.t("st_pills"))]
+            )
+            right.append(self._make_toggle_group("bar_style", st_opts, self._on_bar_change))
+
         if self.de == "hyprland":
-            add_ctrl(self.t("dock_lbl"), [(False, self.t("dock_off")), (True, self.t("dock_on"))], "dock")
+            lbl_dock = Gtk.Label(label=self.t("the_dock"))
+            lbl_dock.add_css_class("lbl-sec")
+            lbl_dock.set_xalign(0)
+            lbl_dock.set_margin_top(6)
+            right.append(lbl_dock)
+
+            right.append(self._make_toggle_group(
+                "dock_pos",
+                [("bottom", self.t("pos_bottom")), ("top", self.t("pos_top")), ("left", self.t("pos_left")), ("right", self.t("pos_right"))],
+                self._on_bar_change,
+            ))
+            right.append(self._make_toggle_group(
+                "dock_mode",
+                [("empty", self.t("dock_empty")), ("always", self.t("dock_always")), ("none", self.t("dock_none"))],
+                self._on_bar_change,
+            ))
+
         if self.de in ("kde", "xfce"):
-            sizes = [(36, "36px"), (44, "44px"), (52, "52px")] if self.de == "kde" else [(30, "30px"), (36, "36px"), (44, "44px")]
-            add_ctrl(self.t("size_lbl"), sizes, "size")
+            lbl_sz = Gtk.Label(label=self.t("panel_height"))
+            lbl_sz.add_css_class("lbl-sec")
+            lbl_sz.set_xalign(0)
+            lbl_sz.set_margin_top(6)
+            right.append(lbl_sz)
+            szs = [(36, "36px"), (42, "42px"), (50, "50px")] if self.de == "kde" else [(30, "30px"), (34, "34px"), (42, "42px")]
+            right.append(self._make_toggle_group("panel_size", szs, self._on_bar_change))
+
         if self.de == "gnome":
-            add_ctrl(self.t("win_btns_lbl"), [("right", self.t("wb_right")), ("minimal", self.t("wb_min")), ("left", self.t("wb_left"))], "win_btns")
-            add_ctrl(self.t("clock_lbl"), [(True, "✓  On"), (False, "✕  Min")], "clock_extra")
+            lbl_wb = Gtk.Label(label=self.t("win_btns"))
+            lbl_wb.add_css_class("lbl-sec")
+            lbl_wb.set_xalign(0)
+            right.append(lbl_wb)
+            right.append(self._make_toggle_group("win_btns", [("right", self.t("wb_right")), ("minimal", self.t("wb_min")), ("left", self.t("wb_left"))], self._on_bar_change))
+            lbl_ck = Gtk.Label(label=self.t("clock_info"))
+            lbl_ck.add_css_class("lbl-sec")
+            lbl_ck.set_xalign(0)
+            lbl_ck.set_margin_top(6)
+            right.append(lbl_ck)
+            right.append(self._make_toggle_group("clock_extra", [(True, "on"), (False, "off")], self._on_bar_change))
 
-        box.append(controls)
-        scroll.set_child(box)
-        return scroll
+        b_mon = Gtk.Button(label=self.t("arrange_mon"))
+        b_mon.add_css_class("s-ghost")
+        b_mon.set_halign(Gtk.Align.START)
+        b_mon.set_margin_top(6)
+        b_mon.connect("clicked", lambda _: open_de_settings(self.de, "monitors"))
+        right.append(b_mon)
 
-    def _add_choice_row(self, parent: Gtk.Box, title: str, options: list, state_key: str) -> None:
-        lbl = Gtk.Label(label=title)
-        lbl.add_css_class("section-lbl")
-        lbl.set_xalign(0)
-        parent.append(lbl)
+        split.append(right)
+        outer.append(split)
+        return outer
 
-        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=7)
-        row.set_homogeneous(True)
-        group_btns: list[tuple[object, Gtk.Button]] = []
+    def _on_bar_change(self) -> None:
+        if hasattr(self, "bar_canvas"):
+            self.bar_canvas.queue_draw()
+        apply_bar_and_dock(self.de, self.state)
+
+    # ── Step 3: Desktop Widgets & Compositor Customizer (Photo 6!) ────────────
+    def make_desktop_page(self) -> Gtk.Widget:
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        outer.set_valign(Gtk.Align.CENTER)
+        outer.set_halign(Gtk.Align.CENTER)
+        outer.set_size_request(980, -1)
+
+        h = Gtk.Label(label=self.t("desk_title"))
+        h.add_css_class("page-h")
+        h.set_xalign(0)
+        outer.append(h)
+
+        sub = Gtk.Label(label=self.t("desk_sub"))
+        sub.add_css_class("sub-t")
+        sub.set_xalign(0)
+        outer.append(sub)
+
+        split = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=36)
+        split.set_valign(Gtk.Align.CENTER)
+
+        # Left: Live Animated Desktop Widgets + Glass Window Canvas
+        pv_ov = Gtk.Overlay()
+        pv_ov.add_css_class("preview-frame")
+        pv_ov.set_overflow(Gtk.Overflow.HIDDEN)
+        pv_ov.set_size_request(470, 275)
+
+        self.widgets_bg_pic = Gtk.Picture()
+        self.widgets_bg_pic.set_content_fit(Gtk.ContentFit.COVER)
+        self.widgets_bg_pic.set_can_shrink(True)
+        p = find_wallpaper(self.selected_wp)
+        if p:
+            self.widgets_bg_pic.set_filename(str(p))
+        pv_ov.set_child(self.widgets_bg_pic)
+
+        self.widgets_canvas = DesktopMockupCanvas("widgets", lambda: self.state)
+        pv_ov.add_overlay(self.widgets_canvas)
+        split.append(pv_ov)
+
+        # Right: Widgets + Rounding + Gaps + Blur + Alacritty controls
+        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=11)
+        right.set_valign(Gtk.Align.CENTER)
+        right.set_hexpand(True)
+
+        # Desktop widgets toggles
+        lw = Gtk.Label(label=self.t("widgets_lbl"))
+        lw.add_css_class("lbl-sec")
+        lw.set_xalign(0)
+        right.append(lw)
+
+        w_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        for wk, wl in (("w_clock", self.t("w_clock")), ("w_cal", self.t("w_cal")), ("w_wave", self.t("w_wave")), ("w_stats", self.t("w_stats"))):
+            b = Gtk.Button(label=wl)
+            b.add_css_class("s-btn-sm")
+            if self.state[wk]:
+                b.add_css_class("selected")
+
+            def toggle_w(btn, key=wk):
+                self.state[key] = not self.state[key]
+                btn.remove_css_class("selected")
+                if self.state[key]:
+                    btn.add_css_class("selected")
+                self._on_desktop_change()
+
+            b.connect("clicked", toggle_w)
+            w_row.append(b)
+        right.append(w_row)
+
+        if self.de == "hyprland":
+            lr = Gtk.Label(label=self.t("rounding_lbl"))
+            lr.add_css_class("lbl-sec"); lr.set_xalign(0)
+            right.append(lr)
+            right.append(self._make_toggle_group("rounding", [(0, "0px"), (8, "8px"), (12, "12px"), (18, "18px")], self._on_desktop_change))
+
+            lg = Gtk.Label(label=self.t("gaps_lbl"))
+            lg.add_css_class("lbl-sec"); lg.set_xalign(0)
+            right.append(lg)
+            right.append(self._make_toggle_group("gaps", [(0, "0px"), (6, "6px"), (12, "12px"), (18, "18px")], self._on_desktop_change))
+
+            lb = Gtk.Label(label=self.t("blur_lbl"))
+            lb.add_css_class("lbl-sec"); lb.set_xalign(0)
+            right.append(lb)
+            right.append(self._make_toggle_group("blur", [("off", self.t("blur_off")), ("soft", self.t("blur_soft")), ("glass", self.t("blur_glass")), ("max", self.t("blur_max"))], self._on_desktop_change))
+
+        la = Gtk.Label(label=self.t("alac_lbl"))
+        la.add_css_class("lbl-sec"); la.set_xalign(0)
+        right.append(la)
+        right.append(self._make_toggle_group("alac_op", [(0.65, "65%"), (0.75, "75%"), (0.90, "90%"), (1.00, "100%")], self._on_desktop_change))
+
+        b_ed = Gtk.Button(label=self.t("edit_widgets"))
+        b_ed.add_css_class("s-ghost")
+        b_ed.set_halign(Gtk.Align.START)
+        b_ed.set_margin_top(4)
+        b_ed.connect("clicked", lambda _: open_de_settings(self.de, "widgets"))
+        right.append(b_ed)
+
+        split.append(right)
+        outer.append(split)
+        return outer
+
+    def _on_desktop_change(self) -> None:
+        if hasattr(self, "widgets_canvas"):
+            self.widgets_canvas.queue_draw()
+        if hasattr(self, "bar_canvas"):
+            self.bar_canvas.queue_draw()
+        apply_desktop_customizer(self.de, self.state)
+
+    def _make_toggle_group(self, state_key: str, options: list, callback) -> Gtk.Box:
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        btns: list[tuple[object, Gtk.Button]] = []
 
         def on_pick(val):
-            self.bar_state[state_key] = val
-            for v, b in group_btns:
+            self.state[state_key] = val
+            for v, b in btns:
                 b.remove_css_class("selected")
                 if v == val:
                     b.add_css_class("selected")
-            self.refresh_bar_preview()
-            apply_bar_settings(self.de, self.bar_state)
-            self.show_toast()
+            callback()
 
-        for val, text in options:
-            b = Gtk.Button(label=text)
-            b.add_css_class("choice-btn")
-            if self.bar_state.get(state_key) == val:
+        for val, lbl in options:
+            b = Gtk.Button(label=lbl)
+            b.add_css_class("s-btn-sm")
+            if self.state.get(state_key) == val:
                 b.add_css_class("selected")
             b.connect("clicked", lambda _, v=val: on_pick(v))
-            group_btns.append((val, b))
+            btns.append((val, b))
             row.append(b)
-        parent.append(row)
+        return row
 
-    def refresh_bar_preview(self) -> None:
-        if hasattr(self, "_studio_fg") and self._studio_fg is not None:
-            self.preview_container.remove_overlay(self._studio_fg)
-            self._studio_fg = None
-
-        wp_path = find_wallpaper(self.selected_wp)
-        if wp_path:
-            bg = Gtk.Picture.new_for_filename(str(wp_path))
-            bg.set_content_fit(Gtk.ContentFit.COVER)
-            bg.set_size_request(-1, 214)
-            bg.set_can_shrink(True)
-            self.preview_container.set_child(bg)
-
-        fg = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        fg.set_hexpand(True)
-        fg.set_vexpand(True)
-        self._studio_fg = fg
-
-        bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=7)
-        bar.add_css_class("mini-bar")
-        if self.bar_state["style"] == "pill":
-            bar.add_css_class("pill")
-        if self.bar_state["opacity"] <= 0.72:
-            bar.add_css_class("glass")
-        elif self.bar_state["opacity"] >= 0.99:
-            bar.add_css_class("solid")
-
-        now_hm = datetime.now().strftime("%H:%M")
-        logo_path = find_logo()
-
-        if self.de == "hyprland":
-            c_s = Gtk.Label(label="⌕")
-            c_s.add_css_class("mini-chip")
-            bar.append(c_s)
-            if logo_path:
-                lp = Gtk.Image.new_from_file(str(logo_path))
-                lp.set_pixel_size(15)
-                bar.append(lp)
-            for txt in (now_hm, "CPU 3%", "RAM 2.1G", "TEMP 37°"):
-                c = Gtk.Label(label=txt)
-                c.add_css_class("mini-chip")
-                bar.append(c)
-        elif self.de == "kde":
-            if logo_path:
-                lp = Gtk.Image.new_from_file(str(logo_path))
-                lp.set_pixel_size(15)
-                bar.append(lp)
-            for txt in ("ChorOS", "Dolphin", "Alacritty", self.sys_info["browser"]):
-                c = Gtk.Label(label=txt)
-                c.add_css_class("mini-chip")
-                bar.append(c)
-        elif self.de == "gnome":
-            c = Gtk.Label(label="● Activities")
-            c.add_css_class("mini-chip")
-            bar.append(c)
-        else:
-            for txt in ("◎ Apps", "Alacritty", "Files"):
-                c = Gtk.Label(label=txt)
-                c.add_css_class("mini-chip")
-                bar.append(c)
-
-        sp1 = Gtk.Box(); sp1.set_hexpand(True); bar.append(sp1)
-
-        if self.de == "hyprland":
-            ws_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
-            ws_box.set_valign(Gtk.Align.CENTER)
-            for i in range(5):
-                d = Gtk.Box()
-                d.add_css_class("mini-ws-active" if i == 0 else "mini-ws")
-                ws_box.append(d)
-            bar.append(ws_box)
-        elif self.de == "gnome":
-            clk = f"Sun 27 Dec  {now_hm}" if self.bar_state["clock_extra"] else now_hm
-            c = Gtk.Label(label=clk)
-            c.add_css_class("mini-chip")
-            bar.append(c)
-
-        sp2 = Gtk.Box(); sp2.set_hexpand(True); bar.append(sp2)
-
-        right_txt = "Wi-Fi · Vol · ⏻" if self.de != "gnome" else ("Wi-Fi · 94% · ⏻" if self.bar_state["clock_extra"] else "Wi-Fi · ⏻")
-        rt = Gtk.Label(label=right_txt)
-        rt.add_css_class("mini-chip")
-        bar.append(rt)
-
-        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        body.set_vexpand(True)
-        body.set_valign(Gtk.Align.CENTER)
-        body.set_halign(Gtk.Align.CENTER)
-
-        win_mock = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
-        win_mock.add_css_class("mini-window")
-        win_mock.set_size_request(330, 74)
-        w_hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        btns_str = "● ● ●" if self.bar_state["win_btns"] != "minimal" else "✕"
-        if self.de == "gnome" and self.bar_state["win_btns"] == "left":
-            w_hdr.append(Gtk.Label(label=btns_str))
-            s = Gtk.Box(); s.set_hexpand(True); w_hdr.append(s)
-            w_hdr.append(Gtk.Label(label="Alacritty"))
-        else:
-            w_hdr.append(Gtk.Label(label="Alacritty — choros"))
-            s = Gtk.Box(); s.set_hexpand(True); w_hdr.append(s)
-            w_hdr.append(Gtk.Label(label=btns_str if self.de == "gnome" else "—  □  ✕"))
-        win_mock.append(w_hdr)
-        w_body = Gtk.Label(label=f"ChorOS {self.sys_info['version']} · {DE_LABELS[self.de]} · {self.sys_info['kernel']}")
-        w_body.add_css_class("wp-desc")
-        w_body.set_xalign(0)
-        win_mock.append(w_body)
-        body.append(win_mock)
-
-        dock_w = None
-        if self.de == "hyprland" and self.bar_state["dock"]:
-            dock_w = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-            dock_w.add_css_class("mini-dock")
-            dock_w.set_halign(Gtk.Align.CENTER)
-            for _ in range(5):
-                dot = Gtk.Box()
-                dot.add_css_class("mini-dock-dot")
-                dock_w.append(dot)
-
-        if self.bar_state["pos"] == "top":
-            fg.append(bar)
-            fg.append(body)
-            if dock_w:
-                fg.append(dock_w)
-        else:
-            fg.append(body)
-            if dock_w:
-                fg.append(dock_w)
-            fg.append(bar)
-
-        self.preview_container.add_overlay(fg)
-
-    # ── Page 4: Interactive Keycap Deck ───────────────────────────────────────
-    def get_de_shortcuts(self) -> list[tuple[str, list[str], str]]:
+    # ── Step 4: Editorial Keys to Know (Exact Photo 5!) ───────────────────────
+    def get_shortcuts(self) -> list[tuple[str, list[str], str]]:
         ru = self.lang == "ru"
-        common = [
-            ("term", ["Win", "`"], "Терминал Alacritty (и Win + Enter)" if ru else "Alacritty terminal (also Win + Enter)"),
-            ("browser", ["Win", "W"], f"Открыть {self.sys_info['browser']}" if ru else f"Launch {self.sys_info['browser']}"),
-            ("files", ["Win", "E"], "Файловый менеджер Dolphin" if ru else "Dolphin File Manager"),
-            ("close", ["Win", "Q"], "Закрыть окно (или Alt + F4)" if ru else "Close window (or Alt + F4)"),
-            ("layout", ["Alt", "Shift"], "Переключить раскладку" if ru else "Switch keyboard layout"),
-            ("guide", ["Win", "F1"], "Открыть этот гид снова" if ru else "Reopen this guide anytime"),
+        items = [
+            ("launcher", ["Mod"], "открыть приложения, поиск" if ru else "open apps, search"),
+            ("term", ["Mod", "`"], "терминал Alacritty (также Mod + Enter)" if ru else "Alacritty terminal (also Mod + Enter)"),
+            ("browser", ["Mod", "W"], f"открыть {self.sys_info['browser']}" if ru else f"launch {self.sys_info['browser']}"),
+            ("files", ["Mod", "E"], "файловый менеджер Dolphin" if ru else "Dolphin file manager"),
+            ("close", ["Mod", "Q"], "закрыть окно (или Alt + F4)" if ru else "close window (or Alt + F4)"),
+            ("custom", ["Mod", "."], "кастомизатор рабочего стола ChorOS" if ru else "ChorOS desktop customizer"),
+            ("layout", ["Alt", "Shift"], "переключить раскладку клавиатуры" if ru else "switch keyboard layout"),
+            ("shot", ["Print"], "скриншот области экрана" if ru else "region screenshot"),
         ]
         if self.de == "hyprland":
-            extra = [
-                ("launcher", ["Win"], "Меню Noctalia (или Win + D)" if ru else "Noctalia launcher (or Win + D)"),
-                ("ws", ["Win", "1..0"], "10 рабочих столов" if ru else "10 persistent workspaces"),
-                ("float", ["Win", "V"], "Плавающее / плиточное окно" if ru else "Toggle floating window"),
-                ("full", ["Win", "F"], "На весь экран" if ru else "Toggle fullscreen"),
-                ("shot", ["Print"], "Скриншот области в буфер" if ru else "Region screenshot to clipboard"),
-                ("drag", ["Win", "ЛКМ" if ru else "LMB"], "Перетаскивать окно мышью" if ru else "Drag window with mouse"),
-            ]
-            return extra[:2] + common[:4] + extra[2:] + common[4:]
-        if self.de == "kde":
-            return [("launcher", ["Win"], "Меню «Пуск» ChorOS" if ru else "ChorOS Start menu")] + common + [("shot", ["Print"], "Скриншот (Spectacle)" if ru else "Screenshot (Spectacle)")]
-        if self.de == "gnome":
-            return [("launcher", ["Win"], "Обзор GNOME" if ru else "GNOME Activities")] + common + [("shot", ["Print"], "Скриншот / запись" if ru else "Screenshot / record")]
-        return [("launcher", ["Alt", "F1"], "Меню Xfce" if ru else "Xfce Menu")] + common + [("shot", ["Print"], "Скриншот (Spectacle)" if ru else "Screenshot (Spectacle)")]
+            items.insert(5, ("ws", ["Mod", "1..0"], "10 рабочих столов" if ru else "switch across 10 workspaces"))
+        return items
 
     def make_keys_page(self) -> Gtk.Widget:
-        scroll = Gtk.ScrolledWindow()
-        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        outer.set_valign(Gtk.Align.CENTER)
+        outer.set_halign(Gtk.Align.CENTER)
+        outer.set_size_request(780, -1)
 
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        box.set_margin_top(10)
-        box.set_margin_bottom(12)
-        box.set_margin_start(28)
-        box.set_margin_end(28)
-
-        hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         h = Gtk.Label(label=self.t("keys_title"))
-        h.add_css_class("page-title")
+        h.add_css_class("page-h")
         h.set_xalign(0)
-        h.set_hexpand(True)
-        hdr.append(h)
-
-        self.lbl_live_key = Gtk.Label(label=self.t("keys_live_wait"))
-        self.lbl_live_key.add_css_class("pill-chip")
-        hdr.append(self.lbl_live_key)
-
-        self.shortcuts = self.get_de_shortcuts()
-        self.lbl_key_prog = Gtk.Label(label=f"{self.t('keys_progress')}: {len(self.checked_keys)}/{len(self.shortcuts)}")
-        self.lbl_key_prog.add_css_class("pill-chip")
-        hdr.append(self.lbl_key_prog)
-        box.append(hdr)
+        outer.append(h)
 
         sub = Gtk.Label(label=self.t("keys_sub"))
-        sub.add_css_class("page-sub")
+        sub.add_css_class("sub-t")
         sub.set_xalign(0)
-        sub.set_wrap(True)
-        box.append(sub)
+        outer.append(sub)
 
-        grid = Gtk.Grid()
-        grid.set_column_spacing(10)
-        grid.set_row_spacing(10)
-        grid.set_column_homogeneous(True)
-        self.key_cards: dict[str, tuple[Gtk.Button, Gtk.Label]] = {}
+        list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        list_box.set_margin_top(10)
+        self.key_rows: dict[str, Gtk.Button] = {}
 
-        for i, (kid, caps, desc) in enumerate(self.shortcuts):
+        for kid, caps, desc in self.get_shortcuts():
             btn = Gtk.Button()
-            btn.add_css_class("key-card")
-            if kid in self.checked_keys:
-                btn.add_css_class("checked")
+            btn.add_css_class("k-row")
+            if kid in self.hit_keys:
+                btn.add_css_class("hit")
 
-            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-            caps_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
-            for idx_c, cap in enumerate(caps):
-                if idx_c > 0:
-                    plus = Gtk.Label(label="+")
-                    plus.add_css_class("wp-desc")
-                    caps_box.append(plus)
-                k = Gtk.Label(label=cap)
-                k.add_css_class("keycap")
-                caps_box.append(k)
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=20)
+            caps_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            caps_box.set_size_request(210, -1)
+            for cap in caps:
+                kl = Gtk.Label(label=cap)
+                kl.add_css_class("k-cap")
+                caps_box.append(kl)
             row.append(caps_box)
 
             dl = Gtk.Label(label=desc)
-            dl.add_css_class("key-desc")
+            dl.add_css_class("k-desc")
             dl.set_xalign(0)
-            dl.set_wrap(True)
-            dl.set_hexpand(True)
             row.append(dl)
 
-            chk = Gtk.Label(label="✓" if kid in self.checked_keys else "")
-            chk.add_css_class("wp-name")
-            row.append(chk)
-
             btn.set_child(row)
-            btn.connect("clicked", lambda _, key_id=kid: self.mark_key(key_id))
-            self.key_cards[kid] = (btn, chk)
-            grid.attach(btn, i % 2, i // 2, 1, 1)
+            btn.connect("clicked", lambda _, k=kid: self.mark_key(k))
+            self.key_rows[kid] = btn
+            list_box.append(btn)
 
-        box.append(grid)
-        scroll.set_child(box)
-        return scroll
-
-    def mark_key(self, kid: str) -> None:
-        if kid in self.checked_keys:
-            return
-        self.checked_keys.add(kid)
-        if kid in self.key_cards:
-            btn, chk = self.key_cards[kid]
-            btn.add_css_class("checked")
-            chk.set_label("✓")
-        if hasattr(self, "lbl_key_prog"):
-            self.lbl_key_prog.set_label(f"{self.t('keys_progress')}: {len(self.checked_keys)}/{len(self.shortcuts)}")
-
-    def on_key_pressed(self, _ctrl, keyval, _keycode, state) -> bool:
-        if keyval == Gdk.KEY_Right and (state & Gdk.ModifierType.ALT_MASK):
-            self.go_step(self.step + 1)
-            return True
-        if keyval == Gdk.KEY_Left and (state & Gdk.ModifierType.ALT_MASK):
-            self.go_step(self.step - 1)
-            return True
-        if self.step == 4:
-            raw = Gdk.keyval_name(keyval) or ""
-            keyname = raw.lower()
-            if hasattr(self, "lbl_live_key") and raw:
-                self.lbl_live_key.set_label(f"{self.t('keys_live_hit')} {raw}")
-            if keyname in ("super_l", "super_r"):
-                self.mark_key("launcher")
-            elif keyname in ("grave", "return"):
-                self.mark_key("term")
-            elif keyname == "w":
-                self.mark_key("browser")
-            elif keyname == "e":
-                self.mark_key("files")
-            elif keyname == "q":
-                self.mark_key("close")
-            elif keyname == "v":
-                self.mark_key("float")
-            elif keyname == "f":
-                self.mark_key("full")
-            elif keyname == "print":
-                self.mark_key("shot")
-            elif keyname == "f1":
-                self.mark_key("guide")
-            elif keyname in ("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"):
-                self.mark_key("ws")
-        return False
-
-    # ── Page 5: Ready Command Deck ────────────────────────────────────────────
-    def make_done_page(self) -> Gtk.Widget:
-        scroll = Gtk.ScrolledWindow()
-        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
-        box.set_margin_top(14)
-        box.set_margin_bottom(14)
-        box.set_margin_start(28)
-        box.set_margin_end(28)
-
-        h = Gtk.Label(label=self.t("done_title"))
-        h.add_css_class("page-title")
-        h.set_xalign(0)
-        box.append(h)
-
-        sub = Gtk.Label(label=self.t("done_sub"))
-        sub.add_css_class("page-sub")
-        sub.set_xalign(0)
-        sub.set_wrap(True)
-        box.append(sub)
-
-        actions: list[tuple[str, str, str, object]] = [
-            ("⚙", self.t("act_settings"), self.t("act_settings_d"), lambda: open_de_settings(self.de)),
-            ("↻", self.t("act_update"), self.t("act_update_d"), lambda: run_bg(["alacritty", "-e", "/usr/local/bin/choros-update", "--pause"])),
-        ]
-
-        if Path("/opt/zapret-discord-youtube-linux/service.sh").exists():
-            actions.append((
-                "⚡", self.t("act_zapret"), self.t("act_zapret_d"),
-                lambda: run_bg(["alacritty", "--working-directory", "/opt/zapret-discord-youtube-linux", "-e", "bash", "-c", './service.sh; echo ""; read -r -p "Enter..."']),
-            ))
-
-        unlocker = Path.home() / ".local" / "share" / "ag-unlocker" / "launch.sh"
-        if unlocker.exists():
-            actions.append(("🔓", self.t("act_unlocker"), self.t("act_unlocker_d"), lambda p=str(unlocker): run_bg(["bash", p])))
-
-        actions.extend([
-            ("✈", self.t("act_tg"), self.t("act_tg_d"), lambda: run_bg(["/usr/local/bin/choros-open-browser", "https://t.me/chorusos"])),
-            ("★", self.t("act_gh"), self.t("act_gh_d"), lambda: run_bg(["/usr/local/bin/choros-open-browser", "https://github.com/TheLol1k/Chorus-Linux"])),
-        ])
-
-        grid = Gtk.Grid()
-        grid.set_column_spacing(12)
-        grid.set_row_spacing(12)
-        grid.set_column_homogeneous(True)
-
-        for i, (ico, title, desc, fn) in enumerate(actions):
-            btn = Gtk.Button()
-            btn.add_css_class("action-card")
-            inner = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-            il = Gtk.Label(label=ico)
-            il.set_size_request(30, 30)
-            inner.append(il)
-            tc = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-            l1 = Gtk.Label(label=title)
-            l1.add_css_class("wp-name")
-            l1.set_xalign(0)
-            l2 = Gtk.Label(label=desc)
-            l2.add_css_class("wp-desc")
-            l2.set_xalign(0)
-            l2.set_wrap(True)
-            tc.append(l1)
-            tc.append(l2)
-            inner.append(tc)
-            btn.set_child(inner)
-            btn.connect("clicked", lambda _, f=fn: f())
-            grid.attach(btn, i % 2, i // 2, 1, 1)
-
-        box.append(grid)
+        outer.append(list_box)
 
         self.chk_show_next = Gtk.CheckButton(label=self.t("show_next"))
         self.chk_show_next.set_active(False)
-        self.chk_show_next.set_margin_top(6)
-        box.append(self.chk_show_next)
+        self.chk_show_next.set_margin_top(12)
+        outer.append(self.chk_show_next)
+        return outer
 
-        scroll.set_child(box)
-        return scroll
+    def mark_key(self, kid: str) -> None:
+        self.hit_keys.add(kid)
+        if kid in self.key_rows:
+            self.key_rows[kid].add_css_class("hit")
+
+    def on_key_pressed(self, _ctrl, keyval, _keycode, _state) -> bool:
+        if keyval == Gdk.KEY_Escape:
+            self.finish_and_close()
+            return True
+        if self.step == 4:
+            kn = (Gdk.keyval_name(keyval) or "").lower()
+            mapping = {
+                "super_l": "launcher", "super_r": "launcher",
+                "grave": "term", "return": "term",
+                "w": "browser", "e": "files", "q": "close",
+                "period": "custom", "print": "shot",
+            }
+            if kn in mapping:
+                self.mark_key(mapping[kn])
+            elif kn in ("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"):
+                self.mark_key("ws")
+        return False
 
 
 class ChorosWelcomeApp(Adw.Application):
-    def __init__(self, de: str, lang: str):
+    def __init__(self, de: str, lang: str, start_step: int, windowed: bool):
         super().__init__(application_id="org.choros.Welcome", flags=Gio.ApplicationFlags.FLAGS_NONE)
         self.de = de
         self.lang = lang
+        self.start_step = start_step
+        self.windowed = windowed
 
     def do_activate(self):
         Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
         win = self.props.active_window
         if not win:
-            win = ChorosWelcomeWindow(self, self.de, self.lang)
+            win = ChorosSaltatorWindow(self, self.de, self.lang, self.start_step, self.windowed)
         win.present()
 
 
 def main():
-    parser = argparse.ArgumentParser(description="ChorOS First Start Guide")
+    parser = argparse.ArgumentParser(description="ChorOS First Start Guide & Desktop Customizer")
     parser.add_argument("--autostart", action="store_true", help="Exit silently if already completed or on Live ISO")
+    parser.add_argument("--customizer", action="store_true", help="Open directly on Wallpaper/Bar/Desktop customizer")
+    parser.add_argument("--windowed", action="store_true", help="Run windowed instead of fullscreen")
     parser.add_argument("--de", choices=["hyprland", "kde", "gnome", "xfce"], default=None)
     parser.add_argument("--lang", choices=["ru", "en"], default=None)
     args, unknown = parser.parse_known_args()
@@ -2278,7 +1764,8 @@ def main():
 
     de = detect_de(args.de)
     lang = args.lang or detect_lang()
-    app = ChorosWelcomeApp(de=de, lang=lang)
+    start_step = 1 if args.customizer else 0
+    app = ChorosWelcomeApp(de=de, lang=lang, start_step=start_step, windowed=args.windowed)
     return app.run([sys.argv[0]] + unknown)
 
 
