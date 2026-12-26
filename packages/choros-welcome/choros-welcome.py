@@ -52,6 +52,20 @@ DONE_FLAG = STATE_DIR / "welcome-done"
 WIDGETS_CFG = Path.home() / ".config" / "choros" / "widgets.json"
 
 
+def load_scaled_texture(path: Path | None, width: int, height: int) -> Gdk.Texture | None:
+    if not path or not path.exists():
+        return None
+    try:
+        from gi.repository import GdkPixbuf
+        pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), width, height, True)
+        return Gdk.Texture.new_for_pixbuf(pb)
+    except Exception:
+        try:
+            return Gdk.Texture.new_from_filename(str(path))
+        except Exception:
+            return None
+
+
 def find_logo() -> Path | None:
     for p in LOGO_CANDIDATES:
         if p.exists():
@@ -260,6 +274,9 @@ def apply_bar_and_dock(de: str, st: dict, dry_run: bool) -> bool:
         run_sync(["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/position", "-n", "-t", "string", "-s", p_pos])
         run_sync(["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/size", "-n", "-t", "uint", "-s", str(int(st["panel_size"]))])
         run_sync(["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/leave-opacity", "-n", "-t", "uint", "-s", "100" if st["bar_style"] == "strip" else "82"])
+        # Real Xfce bottom dock (panel-2): 0=always, 1=intelligent autohide, 2=always hide
+        dock_beh = {"always": "0", "empty": "1", "none": "2"}.get(st.get("xfce_dock", "empty"), "1")
+        run_sync(["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-2/autohide-behavior", "-n", "-t", "uint", "-s", dock_beh])
         return True
     return False
 
@@ -622,55 +639,74 @@ class InteractiveDesktopCanvas(Gtk.DrawingArea):
             self._draw_widgets(cr, w, h, st, ar, ag, ab)
 
     def _draw_bar(self, cr, w, h, st, ar, ag, ab):
-        pos = st["bar_pos"]
-        style = st["bar_style"]
+        import cairo
+        de = st["de"]
+        pos = "top" if de == "gnome" else st["bar_pos"]
+        style = "strip" if de == "gnome" else st["bar_style"]
+        xfce_dock = st.get("xfce_dock", "empty") if de == "xfce" else "none"
 
-        bar_t = 16
+        bar_t = 18
         pad_l, pad_r, pad_t, pad_b = 14, 14, 14, 14
         if pos == "top":
-            pad_t = 28; bx, by, bw, bh = 0, 0, w, bar_t
+            pad_t = 30; bx, by, bw, bh = 0, 0, w, bar_t
         elif pos == "bottom":
-            pad_b = 28; bx, by, bw, bh = 0, h - bar_t, w, bar_t
+            pad_b = 30; bx, by, bw, bh = 0, h - bar_t, w, bar_t
         elif pos == "left":
-            pad_l = 28; bx, by, bw, bh = 0, 0, bar_t, h
+            pad_l = 30; bx, by, bw, bh = 0, 0, bar_t, h
         else:
-            pad_r = 28; bx, by, bw, bh = w - bar_t, 0, bar_t, h
+            pad_r = 30; bx, by, bw, bh = w - bar_t, 0, bar_t, h
+
+        if xfce_dock != "none":
+            pad_b = max(pad_b, 34)
 
         if style == "strip":
-            cr.set_source_rgba(ar, ag, ab, 0.92)
+            cr.set_source_rgba(ar, ag, ab, 0.90 if de != "gnome" else 0.22)
             cr.rectangle(bx, by, bw, bh); cr.fill()
+            if de == "gnome":
+                cr.set_source_rgba(0.05, 0.06, 0.09, 0.85)
+                cr.rectangle(bx, by, bw, bh); cr.fill()
+                cr.select_font_face("JetBrainsMono Nerd Font", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+                cr.set_font_size(8.5)
+                cr.set_source_rgba(ar, ag, ab, 0.95)
+                cr.move_to(10, 12); cr.show_text("Activities")
+                clk = datetime.now().strftime("%a %d %b  %H:%M") if st["clock_extra"] else datetime.now().strftime("%H:%M")
+                ext = cr.text_extents(clk)
+                cr.move_to((w - ext.width) / 2.0, 12); cr.show_text(clk)
+                rt = "Wi-Fi  94%  ⏻" if st["clock_extra"] else "Wi-Fi  ⏻"
+                rext = cr.text_extents(rt)
+                cr.move_to(w - rext.width - 10, 12); cr.show_text(rt)
         elif style == "islands":
             cr.set_source_rgba(ar, ag, ab, 0.90)
             if pos in ("top", "bottom"):
                 iy = by + 4 if pos == "top" else by - 4
-                self._rrect(cr, 10, iy, w * 0.24, bar_t - 2, 4); cr.fill()
-                self._rrect(cr, w * 0.40, iy, w * 0.20, bar_t - 2, 4); cr.fill()
-                self._rrect(cr, w * 0.74, iy, w * 0.24 - 10, bar_t - 2, 4); cr.fill()
+                self._rrect(cr, 10, iy, w * 0.24, bar_t - 3, 4); cr.fill()
+                self._rrect(cr, w * 0.40, iy, w * 0.20, bar_t - 3, 4); cr.fill()
+                self._rrect(cr, w * 0.74, iy, w * 0.24 - 10, bar_t - 3, 4); cr.fill()
             else:
                 ix = bx + 4 if pos == "left" else bx - 4
-                self._rrect(cr, ix, 10, bar_t - 2, h * 0.26, 4); cr.fill()
-                self._rrect(cr, ix, h * 0.40, bar_t - 2, h * 0.20, 4); cr.fill()
-                self._rrect(cr, ix, h * 0.72, bar_t - 2, h * 0.24 - 10, 4); cr.fill()
+                self._rrect(cr, ix, 10, bar_t - 3, h * 0.26, 4); cr.fill()
+                self._rrect(cr, ix, h * 0.40, bar_t - 3, h * 0.20, 4); cr.fill()
+                self._rrect(cr, ix, h * 0.72, bar_t - 3, h * 0.24 - 10, 4); cr.fill()
         elif style == "pills":
             cr.set_source_rgba(ar, ag, ab, 0.90)
             if pos in ("top", "bottom"):
                 iy = by + 5 if pos == "top" else by - 5
-                self._rrect(cr, 18, iy, w - 36, bar_t - 2, 8); cr.fill()
+                self._rrect(cr, 18, iy, w - 36, bar_t - 3, 8); cr.fill()
             else:
                 ix = bx + 5 if pos == "left" else bx - 5
-                self._rrect(cr, ix, 18, bar_t - 2, h - 36, 8); cr.fill()
+                self._rrect(cr, ix, 18, bar_t - 3, h - 36, 8); cr.fill()
         else:  # chips
             cr.set_source_rgba(ar, ag, ab, 0.80)
             if pos in ("top", "bottom"):
                 iy = by + 4 if pos == "top" else by - 4
                 for frac, cw in ((0.03, 30), (0.13, 44), (0.43, 56), (0.80, 38), (0.91, 24)):
-                    self._rrect(cr, w * frac, iy, cw, bar_t - 3, 3); cr.fill()
+                    self._rrect(cr, w * frac, iy, cw, bar_t - 4, 3); cr.fill()
             else:
                 ix = bx + 4 if pos == "left" else bx - 4
                 for frac in (0.06, 0.22, 0.46, 0.74, 0.88):
-                    self._rrect(cr, ix, h * frac, bar_t - 3, 22, 3); cr.fill()
+                    self._rrect(cr, ix, h * frac, bar_t - 4, 22, 3); cr.fill()
 
-        gap = max(6, int(st["gaps"] * 0.6))
+        gap = max(8, int(st["gaps"] * 0.6))
         rnd = min(14, int(st["rounding"] * 0.7))
         avail_w, avail_h = w - pad_l - pad_r, h - pad_t - pad_b
         win_w = (avail_w - gap) / 2.0
@@ -680,11 +716,29 @@ class InteractiveDesktopCanvas(Gtk.DrawingArea):
             cr.set_source_rgba(0.05, 0.06, 0.08, 0.84)
             self._rrect(cr, wx, wy, win_w, avail_h, rnd); cr.fill()
             cr.set_line_width(1.2)
-            cr.set_source_rgba(ar, ag, ab, 0.58 if idx == 0 else 0.22)
+            cr.set_source_rgba(ar, ag, ab, 0.60 if idx == 0 else 0.22)
             self._rrect(cr, wx, wy, win_w, avail_h, rnd); cr.stroke()
+            # Show live GNOME window titlebar buttons (left / right / close-only)
+            if de == "gnome":
+                wb = st["win_btns"]
+                dots = [0] if wb == "minimal" else [0, 1, 2]
+                for di in dots:
+                    dx = (wx + 14 + di * 11) if wb == "left" else (wx + win_w - 14 - di * 11)
+                    cr.set_source_rgba(ar, ag, ab, 0.90 if di == 0 else 0.45)
+                    cr.arc(dx, wy + 12, 3.3, 0, math.tau); cr.fill()
             cr.set_source_rgba(1, 1, 1, 0.22)
             for li, lw in enumerate((0.50, 0.72, 0.36)):
-                cr.rectangle(wx + 12, wy + 14 + li * 9, (win_w - 24) * lw, 2.5); cr.fill()
+                cr.rectangle(wx + 12, wy + 24 + li * 10, (win_w - 24) * lw, 2.5); cr.fill()
+
+        # Real Xfce bottom dock (panel-2) preview
+        if xfce_dock != "none":
+            cr.set_source_rgba(ar, ag, ab, 0.92 if xfce_dock == "always" else 0.56)
+            sz, sp, cnt = 16, 6, 5
+            tot = cnt * sz + (cnt - 1) * sp
+            sx = (w - tot) / 2.0
+            sy = (h - sz - 6) if pos != "bottom" else (h - sz - bar_t - 6)
+            for i in range(cnt):
+                self._rrect(cr, sx + i * (sz + sp), sy, sz, sz, 3); cr.fill()
 
     def _draw_widgets(self, cr, w, h, st, ar, ag, ab):
         import cairo
@@ -1150,10 +1204,9 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
         self.state = {
             "de": de,
             "accent": self.accent,
-            "bar_pos": "top" if de in ("hyprland", "gnome") else "bottom",
+            "bar_pos": "top" if de in ("hyprland", "gnome", "xfce") else "bottom",
             "bar_style": "strip",
-            "dock_pos": "bottom",
-            "dock_mode": "empty",
+            "xfce_dock": "empty",
             "panel_size": 42 if de == "kde" else 34,
             "win_btns": "right",
             "clock_extra": True,
@@ -1554,10 +1607,11 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
                 b.add_css_class("selected")
         p = find_wallpaper(fname_or_path)
         self.backdrop.set_wallpaper_path(p)
+        scaled = load_scaled_texture(p, 520, 300)
         for attr in ("bar_bg_pic", "widgets_bg_pic"):
             w = getattr(self, attr, None)
-            if w is not None and p:
-                w.set_filename(str(p))
+            if w is not None and scaled is not None:
+                w.set_paintable(scaled)
         if self.color_mode == "mono" and fname_or_path != "choros-dark.jpg":
             self.pick_color_settings(cm="two")
         else:
@@ -1615,12 +1669,15 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
         pv_ov = Gtk.Overlay()
         pv_ov.add_css_class("preview-frame")
         pv_ov.set_overflow(Gtk.Overflow.HIDDEN)
-        pv_ov.set_size_request(470, 275)
+        pv_ov.set_size_request(520, 300)
+        pv_ov.set_hexpand(False); pv_ov.set_vexpand(False)
+        pv_ov.set_halign(Gtk.Align.CENTER); pv_ov.set_valign(Gtk.Align.CENTER)
         self.bar_bg_pic = Gtk.Picture()
         self.bar_bg_pic.set_content_fit(Gtk.ContentFit.COVER); self.bar_bg_pic.set_can_shrink(True)
-        p = find_wallpaper(self.selected_wp)
-        if p:
-            self.bar_bg_pic.set_filename(str(p))
+        self.bar_bg_pic.set_size_request(520, 300)
+        tex = load_scaled_texture(find_wallpaper(self.selected_wp), 520, 300)
+        if tex:
+            self.bar_bg_pic.set_paintable(tex)
         pv_ov.set_child(self.bar_bg_pic)
         self.bar_canvas = InteractiveDesktopCanvas("bar", lambda: self.state)
         pv_ov.add_overlay(self.bar_canvas)
@@ -1641,6 +1698,12 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
             ls = Gtk.Label(label=self.t("panel_height")); ls.add_css_class("lbl-sec"); ls.set_xalign(0); ls.set_margin_top(6)
             right.append(ls)
             right.append(self._make_toggle_group("panel_size", [(36, "36px"), (42, "42px"), (50, "50px")] if self.de == "kde" else [(30, "30px"), (34, "34px"), (42, "42px")], self._on_bar_change))
+
+        if self.de == "xfce":
+            ld = Gtk.Label(label="Нижний док (panel-2)" if self.lang == "ru" else "Bottom dock (panel-2)")
+            ld.add_css_class("lbl-sec"); ld.set_xalign(0); ld.set_margin_top(6)
+            right.append(ld)
+            right.append(self._make_toggle_group("xfce_dock", [("empty", self.t("dock_empty")), ("always", self.t("dock_always")), ("none", self.t("dock_none"))], self._on_bar_change))
 
         if self.de == "gnome":
             lwb = Gtk.Label(label=self.t("win_btns")); lwb.add_css_class("lbl-sec"); lwb.set_xalign(0)
@@ -1685,12 +1748,15 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
         pv_ov = Gtk.Overlay()
         pv_ov.add_css_class("preview-frame")
         pv_ov.set_overflow(Gtk.Overflow.HIDDEN)
-        pv_ov.set_size_request(500, 290)
+        pv_ov.set_size_request(520, 300)
+        pv_ov.set_hexpand(False); pv_ov.set_vexpand(False)
+        pv_ov.set_halign(Gtk.Align.CENTER); pv_ov.set_valign(Gtk.Align.CENTER)
         self.widgets_bg_pic = Gtk.Picture()
         self.widgets_bg_pic.set_content_fit(Gtk.ContentFit.COVER); self.widgets_bg_pic.set_can_shrink(True)
-        p = find_wallpaper(self.selected_wp)
-        if p:
-            self.widgets_bg_pic.set_filename(str(p))
+        self.widgets_bg_pic.set_size_request(520, 300)
+        tex = load_scaled_texture(find_wallpaper(self.selected_wp), 520, 300)
+        if tex:
+            self.widgets_bg_pic.set_paintable(tex)
         pv_ov.set_child(self.widgets_bg_pic)
         self.widgets_canvas = InteractiveDesktopCanvas("widgets", lambda: self.state, on_commit_fn=self._on_desktop_change)
         pv_ov.add_overlay(self.widgets_canvas)
