@@ -195,9 +195,9 @@ class WidgetsOverlayWindow(Gtk.ApplicationWindow):
         self.canvas.set_draw_func(self._on_draw)
         self.set_child(self.canvas)
 
-        # Make the entire Wayland surface 100% click-through once mapped
+        # Make the entire Wayland surface 100% click-through once mapped (including KWin Wayland)
         self.connect("realize", self._make_click_through)
-        self.connect("map", self._make_click_through)
+        self.connect("map", lambda *_: GLib.idle_add(self._make_click_through))
 
         # Poll config & metrics every 1.2s; fast wave/vinyl tick only when animated widgets are on
         GLib.timeout_add(1200, self._poll_config_and_metrics)

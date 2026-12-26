@@ -1264,6 +1264,9 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
                 pass
         self._tw_timers.clear()
         self._anims.clear()
+        for wlist in getattr(self, "page_cascades", {}).values():
+            for w in wlist:
+                w.set_opacity(1.0)
 
     def _typewrite(self, label: Gtk.Label, full_text: str) -> None:
         """Saltator typewriter heading with solid block cursor (█)."""
@@ -1301,6 +1304,14 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
             self.bar_canvas.queue_draw()
         if hasattr(self, "widgets_canvas"):
             self.widgets_canvas.queue_draw()
+        if not self.dry_run and self.has_widgets_step and WIDGETS_CFG.exists():
+            try:
+                data = json.loads(WIDGETS_CFG.read_text(errors="ignore"))
+                if isinstance(data, dict) and data.get("enabled"):
+                    data["accent"] = self.accent
+                    WIDGETS_CFG.write_text(json.dumps(data, indent=2) + "\n")
+            except Exception:
+                pass
 
     def _recompute_accent(self) -> None:
         if self.color_mode == "mono":

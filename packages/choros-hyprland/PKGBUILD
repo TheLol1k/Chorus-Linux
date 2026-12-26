@@ -1,5 +1,5 @@
 pkgname=choros-hyprland
-pkgver=1.2.8
+pkgver=1.2.9
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) default Hyprland 0.57+ (Lua) + Noctalia Shell configuration"
 arch=('any')
@@ -236,13 +236,6 @@ hl.gesture({
     fingers   = 3,
     direction = "horizontal",
     action    = "workspace",
-})
-
--- Fullscreen ChorOS First Start Guide & Desktop Customizer overlay
-hl.window_rule({
-    name       = "choros-welcome-fullscreen",
-    match      = { class = "^org\\.choros\\.Welcome$" },
-    fullscreen = true,
 })
 
 -- Keybindings (supports both full-size and 60% keyboards)
