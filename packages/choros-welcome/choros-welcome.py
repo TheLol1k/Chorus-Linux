@@ -394,7 +394,7 @@ class EmblemOrbitCanvas(Gtk.DrawingArea):
     def __init__(self):
         super().__init__()
         self._t = 0.0
-        self.set_size_request(132, 132)
+        self.set_size_request(144, 144)
         self.set_can_target(False)
         self.set_draw_func(self._on_draw)
         self.add_tick_callback(self._on_tick)
@@ -418,21 +418,21 @@ class EmblemOrbitCanvas(Gtk.DrawingArea):
 
         # Subtle static outer ring
         cr.set_line_width(1.1)
-        cr.set_source_rgba(1.0, 1.0, 1.0, 0.14)
-        cr.arc(cx, cy, 56, 0, math.tau)
+        cr.set_source_rgba(1.0, 1.0, 1.0, 0.15)
+        cr.arc(cx, cy, 63, 0, math.tau)
         cr.stroke()
 
         # Rotating precision specular arc
         cr.set_line_width(2.0)
         cr.set_line_cap(cairo.LINE_CAP_ROUND)
-        cr.set_source_rgba(1.0, 1.0, 1.0, 0.72)
-        cr.arc(cx, cy, 56, self._t, self._t + 1.15)
+        cr.set_source_rgba(1.0, 1.0, 1.0, 0.78)
+        cr.arc(cx, cy, 63, self._t, self._t + 1.15)
         cr.stroke()
 
-        # Counter-rotating inner dashed arc
+        # Counter-rotating inner arc (well outside the 62px centered logo)
         cr.set_line_width(1.2)
         cr.set_source_rgba(1.0, 1.0, 1.0, 0.34)
-        cr.arc(cx, cy, 45, -self._t * 1.4, -self._t * 1.4 + 1.6)
+        cr.arc(cx, cy, 52, -self._t * 1.4, -self._t * 1.4 + 1.6)
         cr.stroke()
 
 
@@ -1166,9 +1166,8 @@ class ChorosWelcomeWindow(Adw.ApplicationWindow):
         brand_row.set_margin_start(4)
         logo_path = find_logo()
         if logo_path:
-            pic = Gtk.Picture.new_for_filename(str(logo_path))
-            pic.set_size_request(28, 28)
-            pic.set_can_shrink(True)
+            pic = Gtk.Image.new_from_file(str(logo_path))
+            pic.set_pixel_size(28)
             brand_row.append(pic)
         b_txt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         l_b = Gtk.Label(label="ChorOS")
@@ -1370,18 +1369,19 @@ class ChorosWelcomeWindow(Adw.ApplicationWindow):
         hero = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=28)
         hero.set_valign(Gtk.Align.CENTER)
 
-        # Orbiting halo + ChorOS emblem
+        # Orbiting halo + ChorOS emblem (exact pixel size + optical vertical centering)
         emblem_ov = Gtk.Overlay()
-        emblem_ov.set_size_request(132, 132)
+        emblem_ov.set_size_request(144, 144)
         emblem_ov.set_halign(Gtk.Align.CENTER)
         emblem_ov.set_valign(Gtk.Align.CENTER)
         emblem_ov.set_child(EmblemOrbitCanvas())
         logo_path = find_logo()
         if logo_path:
-            pic = Gtk.Picture.new_for_filename(str(logo_path))
-            pic.set_size_request(68, 68)
+            pic = Gtk.Image.new_from_file(str(logo_path))
+            pic.set_pixel_size(64)
             pic.set_halign(Gtk.Align.CENTER)
             pic.set_valign(Gtk.Align.CENTER)
+            pic.set_margin_bottom(7)
             emblem_ov.add_overlay(pic)
         hero.append(emblem_ov)
 
@@ -1925,9 +1925,8 @@ class ChorosWelcomeWindow(Adw.ApplicationWindow):
             c_s.add_css_class("mini-chip")
             bar.append(c_s)
             if logo_path:
-                lp = Gtk.Picture.new_for_filename(str(logo_path))
-                lp.set_size_request(15, 15)
-                lp.set_can_shrink(True)
+                lp = Gtk.Image.new_from_file(str(logo_path))
+                lp.set_pixel_size(15)
                 bar.append(lp)
             for txt in (now_hm, "CPU 3%", "RAM 2.1G", "TEMP 37°"):
                 c = Gtk.Label(label=txt)
@@ -1935,8 +1934,8 @@ class ChorosWelcomeWindow(Adw.ApplicationWindow):
                 bar.append(c)
         elif self.de == "kde":
             if logo_path:
-                lp = Gtk.Picture.new_for_filename(str(logo_path))
-                lp.set_size_request(15, 15)
+                lp = Gtk.Image.new_from_file(str(logo_path))
+                lp.set_pixel_size(15)
                 bar.append(lp)
             for txt in ("ChorOS", "Dolphin", "Alacritty", self.sys_info["browser"]):
                 c = Gtk.Label(label=txt)
