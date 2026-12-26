@@ -1,5 +1,5 @@
 pkgname=choros-welcome
-pkgver=4.0.0
+pkgver=4.0.1
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) fullscreen First Start Guide & Desktop Customizer (GTK4/libadwaita)"
 arch=('any')

@@ -320,12 +320,18 @@ def apply_desktop_customizer(de: str, st: dict) -> None:
         if hlua.exists():
             try:
                 txt = hlua.read_text(errors="ignore")
-                txt = re.sub(r"(rounding\s*=\s*)\d+", rf"\g<1>{rnd}", txt)
-                txt = re.sub(r"(gaps_in\s*=\s*)\d+", rf"\g<1>{max(0, gap // 2)}", txt)
-                txt = re.sub(r"(gaps_out\s*=\s*)\d+", rf"\g<1>{gap}", txt)
-                txt = re.sub(r"(blur\s*=\s*\{\s*enabled\s*=\s*)(true|false)", rf"\g<1>{'true' if blur_on else 'false'}", txt)
-                txt = re.sub(r"(size\s*=\s*)\d+", rf"\g<1>{blur_sz}", txt, count=1)
-                txt = re.sub(r"(passes\s*=\s*)\d+", rf"\g<1>{blur_pass}", txt, count=1)
+                txt = re.sub(r"^([ \t]+rounding\s*=\s*)\d+", rf"\g<1>{rnd}", txt, count=1, flags=re.M)
+                txt = re.sub(r"^([ \t]+gaps_in\s*=\s*)\d+", rf"\g<1>{max(0, gap // 2)}", txt, count=1, flags=re.M)
+                txt = re.sub(r"^([ \t]+gaps_out\s*=\s*)\d+", rf"\g<1>{gap}", txt, count=1, flags=re.M)
+
+                def _patch_blur(m):
+                    blk = m.group(0)
+                    blk = re.sub(r"(enabled\s*=\s*)(true|false)", rf"\g<1>{'true' if blur_on else 'false'}", blk, count=1)
+                    blk = re.sub(r"(\bsize\s*=\s*)\d+", rf"\g<1>{blur_sz}", blk, count=1)
+                    blk = re.sub(r"(\bpasses\s*=\s*)\d+", rf"\g<1>{blur_pass}", blk, count=1)
+                    return blk
+
+                txt = re.sub(r"blur\s*=\s*\{[^}]*\}", _patch_blur, txt, count=1, flags=re.S)
                 hlua.write_text(txt)
             except Exception:
                 pass
