@@ -11,6 +11,7 @@ Saltator-grade fullscreen editorial onboarding & interactive desktop customizer:
 """
 import argparse
 import colorsys
+import json
 import math
 import os
 import random
@@ -48,6 +49,7 @@ WALLPAPERS = [
 
 STATE_DIR = Path.home() / ".local" / "state" / "choros"
 DONE_FLAG = STATE_DIR / "welcome-done"
+WIDGETS_CFG = Path.home() / ".config" / "choros" / "widgets.json"
 
 
 def find_logo() -> Path | None:
@@ -161,7 +163,7 @@ def apply_wallpaper(de: str, path: Path, dry_run: bool) -> bool:
         if cmd_exists("noctalia"):
             ok = run_sync(["noctalia", "msg", "wallpaper-set", p])
             run_bg(["noctalia", "msg", "greeter-sync"])
-        if cmd_exists("swaybg"):
+        if not ok and cmd_exists("swaybg"):
             run_sync(["pkill", "-x", "swaybg"])
             run_bg(["swaybg", "-i", p, "-m", "fill"])
             ok = True
@@ -327,20 +329,30 @@ def apply_desktop_customizer(de: str, st: dict, dry_run: bool) -> None:
         if cmd_exists("noctalia"):
             any_w = st["w_clock"] or st["w_cal"] or st["w_wave"] or st["w_stats"] or st["w_vinyl"]
             run_sync(["noctalia", "msg", "config-set", "desktop_widgets.enabled", "true" if any_w else "false"])
-            run_sync(["noctalia", "msg", "desktop-widgets-show" if any_w else "desktop-widgets-hide"])
 
-
-def apply_default_app(category: str, desktop_id: str, dry_run: bool) -> None:
-    if dry_run:
-        return
-    if category == "browser" and cmd_exists("xdg-settings"):
-        run_sync(["xdg-settings", "set", "default-web-browser", desktop_id])
-    elif category == "files" and cmd_exists("xdg-mime"):
-        run_sync(["xdg-mime", "default", desktop_id, "inode/directory"])
-    elif category == "editor" and cmd_exists("xdg-mime"):
-        run_sync(["xdg-mime", "default", desktop_id, "text/plain"])
-    elif category == "media" and cmd_exists("xdg-mime"):
-        run_sync(["xdg-mime", "default", desktop_id, "video/mp4"])
+    # Native Wayland Layer.BOTTOM desktop widgets (Hyprland & KDE Plasma Wayland only)
+    if de in ("hyprland", "kde"):
+        any_w = bool(st["w_clock"] or st["w_cal"] or st["w_wave"] or st["w_stats"] or st["w_vinyl"])
+        WIDGETS_CFG.parent.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "enabled": any_w,
+            "accent": st.get("accent", "#e6eaf2"),
+            "w_clock": bool(st["w_clock"]),
+            "w_cal": bool(st["w_cal"]),
+            "w_vinyl": bool(st["w_vinyl"]),
+            "w_wave": bool(st["w_wave"]),
+            "w_stats": bool(st["w_stats"]),
+            "clock_x": round(float(st["clock_x"]), 4),
+            "clock_y": round(float(st["clock_y"]), 4),
+            "clock_scale": round(float(st["clock_scale"]), 3),
+            "clock_skew": round(float(st["clock_skew"]), 3),
+            "vinyl_x": round(float(st["vinyl_x"]), 4),
+            "vinyl_y": round(float(st["vinyl_y"]), 4),
+        }
+        WIDGETS_CFG.write_text(json.dumps(payload, indent=2) + "\n")
+        if any_w and cmd_exists("choros-widgets"):
+            if not run_sync(["pgrep", "-f", "choros-widgets"]):
+                run_bg(["choros-widgets"])
 
 
 def open_de_settings(de: str, target: str = "main", dry_run: bool = False) -> None:
@@ -519,10 +531,11 @@ class InteractiveDesktopCanvas(Gtk.DrawingArea):
     mode='widgets': Interactive Desktop Widget Customizer (only ticks while step 3 is active!).
     """
 
-    def __init__(self, mode: str, get_state_fn):
+    def __init__(self, mode: str, get_state_fn, on_commit_fn=None):
         super().__init__()
         self._mode = mode
         self._get_state = get_state_fn
+        self._on_commit = on_commit_fn
         self._phase = 0.0
         self._drag_target = None
         self._drag_start = (0.0, 0.0)
@@ -597,7 +610,10 @@ class InteractiveDesktopCanvas(Gtk.DrawingArea):
         self.queue_draw()
 
     def _on_drag_end(self, _g, _dx, _dy):
+        was = self._drag_target is not None
         self._drag_target = None
+        if was and self._on_commit:
+            self._on_commit()
 
     def _rrect(self, cr, x, y, w, h, r):
         r = max(0.0, min(r, w / 2.0, h / 2.0))
@@ -1162,8 +1178,10 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
         self.de = de
         self.lang = lang
         self.dry_run = dry_run
+        self.has_widgets_step = de in ("hyprland", "kde")
+        self.step_ids = ["welcome", "wallpaper", "bar", "desktop", "keys"] if self.has_widgets_step else ["welcome", "wallpaper", "bar", "keys"]
         self.sys_info = get_sys_info()
-        self.step = max(0, min(5, start_step))
+        self.step = max(0, min(len(self.step_ids) - 1, start_step))
         self.selected_wp = "choros-dark.jpg"
         self.dark_mode = "dark"
         self.color_mode = "mono"
@@ -1197,13 +1215,6 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
             "gaps": 12,
             "blur": "glass",
             "alac_op": 0.75,
-        }
-        self.apps_state = {
-            "browser": self.sys_info["browser_bin"],
-            "term": "alacritty",
-            "files": "dolphin",
-            "editor": "mousepad",
-            "media": "vlc",
         }
 
         self.set_title(self.t("app_title"))
@@ -1310,16 +1321,16 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
         if hasattr(self, "_preview_badge"):
             self._preview_badge.set_label(self.t("preview_badge"))
 
-        # ── Top 6-segment thin horizontal progress line ──
+        # ── Top thin horizontal progress segments (5 on Hyprland/KDE, 4 on GNOME/Xfce) ──
         top_wrap = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         top_wrap.set_halign(Gtk.Align.CENTER)
         top_wrap.set_margin_top(26)
         top_wrap.set_margin_bottom(10)
         self.seg_btns: list[Gtk.Button] = []
-        for idx in range(6):
+        for idx in range(len(self.step_ids)):
             sb = Gtk.Button()
             sb.add_css_class("seg-btn")
-            sb.set_size_request(66, 3)
+            sb.set_size_request(76, 3)
             sb.connect("clicked", lambda _, i=idx: self.go_step(i))
             top_wrap.append(sb)
             self.seg_btns.append(sb)
@@ -1332,15 +1343,15 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
         self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
         self.stack.set_transition_duration(240)
 
-        self.page_titles: dict[int, tuple[Gtk.Label, str]] = {}
-        self.page_cascades: dict[int, list[Gtk.Widget]] = {}
+        self.page_titles: dict[str, tuple[Gtk.Label, str]] = {}
+        self.page_cascades: dict[str, list[Gtk.Widget]] = {}
 
-        self.stack.add_named(self.make_welcome_page(), "p0")
-        self.stack.add_named(self.make_wallpaper_page(), "p1")
-        self.stack.add_named(self.make_bar_page(), "p2")
-        self.stack.add_named(self.make_desktop_page(), "p3")
-        self.stack.add_named(self.make_apps_page(), "p4")
-        self.stack.add_named(self.make_keys_page(), "p5")
+        self.stack.add_named(self.make_welcome_page(), "welcome")
+        self.stack.add_named(self.make_wallpaper_page(), "wallpaper")
+        self.stack.add_named(self.make_bar_page(), "bar")
+        if self.has_widgets_step:
+            self.stack.add_named(self.make_desktop_page(), "desktop")
+        self.stack.add_named(self.make_keys_page(), "keys")
         self.fg_box.append(self.stack)
 
         # ── Floating bottom corners ──
@@ -1373,7 +1384,8 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
             nxt = ch.get_next_sibling()
             self.bot_left_box.remove(ch)
             ch = nxt
-        if self.step < 5:
+        last_idx = len(self.step_ids) - 1
+        if self.step < last_idx:
             b = Gtk.Button(label=self.t("skip"))
             b.add_css_class("s-ghost")
             b.connect("clicked", lambda _: self.finish_and_close())
@@ -1389,13 +1401,15 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
             self.bot_left_box.append(b2)
 
     def go_step(self, idx: int, animate: bool = True) -> None:
-        idx = max(0, min(5, idx))
+        last_idx = len(self.step_ids) - 1
+        idx = max(0, min(last_idx, idx))
         self._clear_timers()
         self.step = idx
-        self.stack.set_visible_child_name(f"p{idx}")
+        page_id = self.step_ids[idx]
+        self.stack.set_visible_child_name(page_id)
         if hasattr(self, "widgets_canvas"):
-            self.widgets_canvas.set_animating(idx == 3)
-        if hasattr(self, "bar_canvas") and idx == 2:
+            self.widgets_canvas.set_animating(page_id == "desktop")
+        if hasattr(self, "bar_canvas") and page_id == "bar":
             self.bar_canvas.queue_draw()
 
         for i, sb in enumerate(self.seg_btns):
@@ -1408,21 +1422,21 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
             self.btn_next.set_label(self.t("lets_go"))
             if hasattr(self, "wordmark") and animate:
                 self.wordmark.replay()
-        elif idx == 5:
+        elif idx == last_idx:
             self.btn_next.set_label(self.t("done"))
         else:
             self.btn_next.set_label(self.t("next"))
 
         self._rebuild_bot_left()
 
-        if animate and idx in self.page_titles:
-            lbl, txt = self.page_titles[idx]
+        if animate and page_id in self.page_titles:
+            lbl, txt = self.page_titles[page_id]
             self._typewrite(lbl, txt)
-        if animate and idx in self.page_cascades:
-            self._cascade_fade(self.page_cascades[idx])
+        if animate and page_id in self.page_cascades:
+            self._cascade_fade(self.page_cascades[page_id])
 
     def on_next(self, _btn) -> None:
-        if self.step < 5:
+        if self.step < len(self.step_ids) - 1:
             self.go_step(self.step + 1)
         else:
             self.finish_and_close()
@@ -1486,7 +1500,7 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
         h = Gtk.Label(label=self.t("wp_title"))
         h.add_css_class("page-h"); h.set_xalign(0)
         outer.append(h)
-        self.page_titles[1] = (h, self.t("wp_title"))
+        self.page_titles["wallpaper"] = (h, self.t("wp_title"))
 
         sub = Gtk.Label(label=self.t("wp_sub"))
         sub.add_css_class("sub-t"); sub.set_xalign(0)
@@ -1561,7 +1575,7 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
         ctrl.append(col_box)
         outer.append(ctrl)
         cascade.append(ctrl)
-        self.page_cascades[1] = cascade
+        self.page_cascades["wallpaper"] = cascade
         return outer
 
     def pick_wallpaper(self, fname_or_path: str) -> None:
@@ -1625,7 +1639,7 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
         h = Gtk.Label(label=self.t("bar_title"))
         h.add_css_class("page-h"); h.set_xalign(0)
         outer.append(h)
-        self.page_titles[2] = (h, self.t("bar_title"))
+        self.page_titles["bar"] = (h, self.t("bar_title"))
 
         split = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=36)
         split.set_valign(Gtk.Align.CENTER)
@@ -1680,7 +1694,7 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
 
         split.append(right)
         outer.append(split)
-        self.page_cascades[2] = [pv_ov, right]
+        self.page_cascades["bar"] = [pv_ov, right]
         return outer
 
     def _on_bar_change(self) -> None:
@@ -1697,7 +1711,7 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
         h = Gtk.Label(label=self.t("desk_title"))
         h.add_css_class("page-h"); h.set_xalign(0)
         outer.append(h)
-        self.page_titles[3] = (h, self.t("desk_title"))
+        self.page_titles["desktop"] = (h, self.t("desk_title"))
 
         sub = Gtk.Label(label=self.t("desk_sub"))
         sub.add_css_class("sub-t"); sub.set_xalign(0)
@@ -1716,7 +1730,7 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
         if p:
             self.widgets_bg_pic.set_filename(str(p))
         pv_ov.set_child(self.widgets_bg_pic)
-        self.widgets_canvas = InteractiveDesktopCanvas("widgets", lambda: self.state)
+        self.widgets_canvas = InteractiveDesktopCanvas("widgets", lambda: self.state, on_commit_fn=self._on_desktop_change)
         pv_ov.add_overlay(self.widgets_canvas)
         split.append(pv_ov)
 
@@ -1763,7 +1777,7 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
 
         split.append(right)
         outer.append(split)
-        self.page_cascades[3] = [sub, pv_ov, right]
+        self.page_cascades["desktop"] = [sub, pv_ov, right]
         return outer
 
     def _on_desktop_change(self) -> None:
@@ -1773,83 +1787,7 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
             self.bar_canvas.queue_draw()
         apply_desktop_customizer(self.de, self.state, self.dry_run)
 
-    # ── Step 4: Your Apps (exact 00:25–00:27!) ────────────────────────────────
-    def make_apps_page(self) -> Gtk.Widget:
-        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
-        outer.set_valign(Gtk.Align.CENTER); outer.set_halign(Gtk.Align.CENTER)
-        outer.set_size_request(820, -1)
-
-        h = Gtk.Label(label=self.t("apps_title"))
-        h.add_css_class("page-h"); h.set_xalign(0)
-        outer.append(h)
-        self.page_titles[4] = (h, self.t("apps_title"))
-
-        sub = Gtk.Label(label=self.t("apps_sub"))
-        sub.add_css_class("sub-t"); sub.set_xalign(0)
-        outer.append(sub)
-
-        rows_spec = [
-            ("browser", self.t("cat_browser"), [
-                ("astra-browser", "Astra Browser", "astra-browser.desktop"),
-                ("astra-lite", "Astra Lite", "astra-lite.desktop"),
-                ("floria", "Floria", "floria.desktop"),
-                ("firefox", "Firefox", "firefox.desktop"),
-            ]),
-            ("term", self.t("cat_term"), [
-                ("alacritty", "Alacritty", "Alacritty.desktop"),
-                ("konsole", "Konsole", "org.kde.konsole.desktop"),
-                ("kitty", "Kitty", "kitty.desktop"),
-            ]),
-            ("files", self.t("cat_files"), [
-                ("dolphin", "Dolphin", "org.kde.dolphin.desktop"),
-                ("thunar", "Thunar", "thunar.desktop"),
-                ("nautilus", "Files", "org.gnome.Nautilus.desktop"),
-            ]),
-            ("editor", self.t("cat_editor"), [
-                ("mousepad", "Mousepad", "org.xfce.mousepad.desktop"),
-                ("vim", "Vim", "vim.desktop"),
-                ("nano", "Nano", "nano.desktop"),
-            ]),
-            ("media", self.t("cat_media"), [
-                ("vlc", "VLC Media Player", "vlc.desktop"),
-                ("gwenview", "Gwenview", "org.kde.gwenview.desktop"),
-            ]),
-        ]
-
-        cascade: list[Gtk.Widget] = [sub]
-        list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        list_box.set_margin_top(10)
-
-        for cat_key, cat_lbl, choices in rows_spec:
-            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=18)
-            row.set_valign(Gtk.Align.CENTER)
-            cl = Gtk.Label(label=cat_lbl)
-            cl.add_css_class("lbl-sec"); cl.set_xalign(0); cl.set_size_request(148, -1)
-            row.append(cl)
-
-            btns: list[tuple[str, Gtk.Button]] = []
-            for key, label, desk_id in choices:
-                b = Gtk.Button(label=label); b.add_css_class("s-btn-sm")
-                if self.apps_state.get(cat_key) == key:
-                    b.add_css_class("selected")
-                def on_app(k=key, d=desk_id, ck=cat_key, grp=btns):
-                    self.apps_state[ck] = k
-                    for vv, bb in grp:
-                        bb.remove_css_class("selected")
-                        if vv == k:
-                            bb.add_css_class("selected")
-                    apply_default_app(ck, d, self.dry_run)
-                b.connect("clicked", lambda _, fn=on_app: fn())
-                btns.append((key, b))
-                row.append(b)
-            list_box.append(row)
-            cascade.append(row)
-
-        outer.append(list_box)
-        self.page_cascades[4] = cascade
-        return outer
-
-    # ── Step 5: Keys to Know (exact 00:28–00:31!) ─────────────────────────────
+    # ── Keys to Know (exact 00:28–00:31!) ─────────────────────────────────────
     def get_shortcuts(self) -> list[tuple[str, list[str], str]]:
         ru = self.lang == "ru"
         items = [
@@ -1874,7 +1812,7 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
         h = Gtk.Label(label=self.t("keys_title"))
         h.add_css_class("page-h"); h.set_xalign(0)
         outer.append(h)
-        self.page_titles[5] = (h, self.t("keys_title"))
+        self.page_titles["keys"] = (h, self.t("keys_title"))
 
         sub = Gtk.Label(label=self.t("keys_sub"))
         sub.add_css_class("sub-t"); sub.set_xalign(0)
@@ -1909,7 +1847,7 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
         self.chk_show_next.set_active(False); self.chk_show_next.set_margin_top(10)
         outer.append(self.chk_show_next)
         cascade.append(self.chk_show_next)
-        self.page_cascades[5] = cascade
+        self.page_cascades["keys"] = cascade
         return outer
 
     def _make_toggle_group(self, state_key: str, options: list, callback) -> Gtk.Box:
@@ -1942,7 +1880,7 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
         if keyval == Gdk.KEY_Escape:
             self.finish_and_close()
             return True
-        if self.step == 5:
+        if self.step_ids[self.step] == "keys":
             kn = (Gdk.keyval_name(keyval) or "").lower()
             mapping = {
                 "super_l": "launcher", "super_r": "launcher",
