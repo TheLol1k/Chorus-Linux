@@ -1,10 +1,11 @@
 pkgname=choros-settings
-pkgver=1.2.1
+pkgver=1.2.2
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) post-install defaults, DE theming, default browser and CachyOS CPU repo optimizer"
 arch=('any')
 license=('MIT')
 depends=('bash')
+install=choros-settings.install
 
 package() {
   install -dm755 "${pkgdir}/usr/local/bin" "${pkgdir}/etc/choros" "${pkgdir}/etc/skel/.config/alacritty" "${pkgdir}/etc/skel/.config/autostart" "${pkgdir}/usr/share/applications" "${pkgdir}/etc/xdg/autostart"
@@ -592,6 +593,42 @@ if pacman -Qq noctalia-greeter &>/dev/null && command -v noctalia-greeter-sessio
   if [ -x /usr/share/noctalia-greeter/setup_greeter_system.sh ]; then
     /usr/share/noctalia-greeter/setup_greeter_system.sh || true
   fi
+
+  # Apply M3 Monochrome (dark) palette + ChorOS Dark 2K wallpaper to Noctalia Greeter
+  mkdir -p /var/lib/noctalia-greeter
+  if [ -f /usr/share/backgrounds/choros/choros-dark.jpg ]; then
+    install -Dm644 /usr/share/backgrounds/choros/choros-dark.jpg /var/lib/noctalia-greeter/wallpaper.jpg
+  fi
+  cat > /var/lib/noctalia-greeter/sync.toml <<'NGSYNC'
+# ChorOS default Noctalia Greeter theme: M3 Monochrome (dark) + ChorOS Dark 2K wallpaper
+[appearance]
+scheme = "Synced"
+theme_mode = "dark"
+
+[appearance.palette]
+primary = "#ffffff"
+on_primary = "#1b1b1b"
+secondary = "#c6c6c6"
+on_secondary = "#1b1b1b"
+tertiary = "#e2e2e2"
+on_tertiary = "#1b1b1b"
+error = "#ffb4ab"
+on_error = "#690005"
+surface = "#131313"
+on_surface = "#e2e2e2"
+surface_variant = "#474747"
+on_surface_variant = "#c6c6c6"
+outline = "#919191"
+shadow = "#000000"
+hover = "#e2e2e2"
+on_hover = "#1b1b1b"
+
+[appearance.wallpaper]
+path = "/var/lib/noctalia-greeter/wallpaper.jpg"
+fill_mode = "crop"
+NGSYNC
+  chown -R greeter:greeter /var/lib/noctalia-greeter 2>/dev/null || true
+
   mkdir -p /etc/greetd
   cat > /etc/greetd/config.toml <<'GREETD'
 [terminal]
