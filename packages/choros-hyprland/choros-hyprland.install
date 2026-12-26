@@ -1,0 +1,19 @@
+post_upgrade() {
+  for home_dir in /home/*; do
+    [ -d "${home_dir}" ] || continue
+    user_name="$(basename "${home_dir}")"
+
+    # Fix removed Hyprland 0.57 key 'dwindle.pseudotile' in existing user configs
+    if [ -f "${home_dir}/.config/hypr/hyprland.lua" ]; then
+      sed -i '/pseudotile/d' "${home_dir}/.config/hypr/hyprland.lua" 2>/dev/null || true
+    fi
+
+    # Install ChorOS default Noctalia bar, M3 Monochrome theme, wallpapers dir & ChorOS logo if not yet installed
+    if [ ! -f "${home_dir}/.config/noctalia/choros.toml" ] && [ -f /etc/skel/.config/noctalia/choros.toml ]; then
+      mkdir -p "${home_dir}/.config/noctalia" "${home_dir}/.local/state/noctalia"
+      cp -f /etc/skel/.config/noctalia/choros.toml "${home_dir}/.config/noctalia/choros.toml"
+      touch "${home_dir}/.local/state/noctalia/.setup-complete"
+      chown -R "${user_name}:${user_name}" "${home_dir}/.config/noctalia" "${home_dir}/.local/state/noctalia" 2>/dev/null || true
+    fi
+  done
+}
