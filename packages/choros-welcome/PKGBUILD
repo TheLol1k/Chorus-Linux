@@ -1,10 +1,10 @@
 pkgname=choros-welcome
-pkgver=2.0.0
+pkgver=3.0.0
 pkgrel=1
-pkgdesc="ChorOS (Chorus Linux) adaptive First Start Guide & Desktop Setup Hub (GTK4/libadwaita)"
+pkgdesc="ChorOS (Chorus Linux) adaptive First Start Guide & Desktop Setup Hub (GTK4/libadwaita Glass Edition)"
 arch=('any')
 license=('MIT')
-depends=('python' 'python-gobject' 'gtk4' 'libadwaita')
+depends=('python' 'python-gobject' 'python-cairo' 'gtk4' 'libadwaita')
 source=('choros-welcome.py')
 sha256sums=('SKIP')
 

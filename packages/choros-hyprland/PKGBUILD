@@ -243,7 +243,7 @@ hl.window_rule({
     match  = { class = "^org\\.choros\\.Welcome$" },
     float  = true,
     center = true,
-    size   = "1020 680",
+    size   = "1060 690",
 })
 
 -- Keybindings (supports both full-size and 60% keyboards)
