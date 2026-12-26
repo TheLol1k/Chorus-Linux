@@ -592,9 +592,10 @@ OPTIONAL_APPS = [
 AI_AND_TOOLS = [
     ("opencode", "OpenCode", "Бесплатный ИИ-агент для вашей системы", ["opencode-desktop"], False),
     ("chatgpt", "ChatGPT", "ИИ-агент от OpenAI Codex + ChatGPT", ["chatgpt-desktop"], False),
-    ("claude", "Claude", "ИИ-агент для компьютера от Anthropic + чат с Claude", ["claude-desktop"], False),
+    ("claude", "Claude", "ИИ-агент для компьютера от Anthropic\n+ чат с Claude", ["claude-desktop"], False),
     ("antigravity", "Antigravity", "ИИ-агент для компьютера от Google", ["antigravity"], False),
-    ("zapret", "Zapret", "Обход блокировок Discord и YouTube в России (service.sh в меню)", ["nftables"], False),
+    ("zapret", "Zapret", "Обход блокировок Discord и YouTube в России\n(service.sh в меню приложений)", ["nftables"], False),
+    ("wine", "Wine", "Прослойка для запуска .exe и .bat приложений\n(почти не влияет на производительность)", ["wine", "wine-mono", "wine-gecko", "winetricks"], False),
 ]
 
 ZAPRET_ICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
@@ -1703,10 +1704,7 @@ class ChorosInstaller(QMainWindow):
                 btn.setCursor(Qt.CursorShape.PointingHandCursor)
                 btn.clicked.connect(lambda _, key=k: self.toggle_extra(key))
                 self.extra_btns[k] = btn
-                if k == "zapret":
-                    ai_grid.addWidget(btn, i // 2, 0, 1, 2)
-                else:
-                    ai_grid.addWidget(btn, i // 2, i % 2)
+                ai_grid.addWidget(btn, i // 2, i % 2)
         lay.addLayout(ai_grid)
 
         mand = QFrame(objectName="accentBox")
