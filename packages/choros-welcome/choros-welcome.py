@@ -364,30 +364,35 @@ def open_de_settings(de: str, target: str = "main", dry_run: bool = False) -> No
 # ── 60fps Elastic Spring-Falling Wordmark ("c h o r o s" — exact 00:00!) ──────
 
 class SpringWordmarkCanvas(Gtk.DrawingArea):
-    """Letters of 'choros' drop in individually with staggered spring bounce & rotation."""
+    """Letters of 'choros' drop in individually with staggered spring bounce & rotation (auto-stops when settled)."""
 
     def __init__(self, text: str = "choros"):
         super().__init__()
         self._text = text
         self._rgb = [0.90, 0.92, 0.95]
-        self._target_rgb = [0.90, 0.92, 0.95]
         self._elapsed = 0.0
+        self._tick_id = 0
         self.set_size_request(460, 108)
         self.set_halign(Gtk.Align.CENTER)
         self.set_draw_func(self._on_draw)
-        self.add_tick_callback(self._on_tick)
+        self.replay()
 
     def replay(self) -> None:
         self._elapsed = 0.0
+        if self._tick_id == 0:
+            self._tick_id = self.add_tick_callback(self._on_tick)
+        self.queue_draw()
 
     def set_accent(self, hx: str) -> None:
-        self._target_rgb = list(hex_to_rgb01(hx))
+        self._rgb = list(hex_to_rgb01(hx))
+        self.queue_draw()
 
     def _on_tick(self, _w, _c):
         self._elapsed += 0.016
-        for i in range(3):
-            self._rgb[i] += (self._target_rgb[i] - self._rgb[i]) * 0.12
         self.queue_draw()
+        if self._elapsed >= 1.45:
+            self._tick_id = 0
+            return False
         return True
 
     def _on_draw(self, _a, cr, w, h):
@@ -401,20 +406,20 @@ class SpringWordmarkCanvas(Gtk.DrawingArea):
         base_y = h * 0.72
 
         for i, ch in enumerate(self._text):
-            t_local = self._elapsed - i * 0.075
+            t_local = self._elapsed - i * 0.065
             if t_local <= 0.0:
                 continue
-            # Underdamped spring physics (matches Saltator 00:00 drop + settle!)
-            damp = math.exp(-7.2 * t_local)
-            osc = math.cos(13.5 * t_local)
-            progress = 1.0 - damp * osc
-            alpha = min(1.0, t_local / 0.14)
-            y_off = -92.0 * (1.0 - progress)
-            tilt = ((-1) ** i) * 0.28 * damp * math.cos(10.5 * t_local)
+            if t_local >= 1.0:
+                progress, alpha, tilt = 1.0, 1.0, 0.0
+            else:
+                damp = math.exp(-7.5 * t_local)
+                progress = 1.0 - damp * math.cos(13.5 * t_local)
+                alpha = min(1.0, t_local / 0.12)
+                tilt = ((-1) ** i) * 0.26 * damp * math.cos(10.5 * t_local)
 
             ext = cr.text_extents(ch)
             cx = start_x + i * spacing
-            cy = base_y + y_off
+            cy = base_y - 88.0 * (1.0 - progress)
 
             cr.save()
             cr.translate(cx, cy - ext.height * 0.35)
@@ -425,130 +430,93 @@ class SpringWordmarkCanvas(Gtk.DrawingArea):
             cr.restore()
 
 
-# ── Smooth Crossfade Fullscreen Wallpaper + Floating Motes ────────────────────
+# ── Pure GPU Fullscreen Wallpaper Crossfade (0% CPU at idle!) ─────────────────
 
-class CrossfadeWallpaper(Gtk.DrawingArea):
-    """Renders fullscreen cover-cropped wallpaper with smooth 380ms crossfade + floating motes."""
+class GPUCrossfadeBackdrop(Gtk.Overlay):
+    """Hardware-accelerated dual Gtk.Picture crossfade + GPU CSS vignette scrim."""
 
     def __init__(self):
         super().__init__()
-        self._curr_surf = None
-        self._prev_surf = None
-        self._fade = 1.0
-        self._cache: dict[str, object] = {}
-        self._rgb = [0.90, 0.92, 0.95]
-        self._target_rgb = [0.90, 0.92, 0.95]
-        self._t = 0.0
-        rng = random.Random(7)
-        self._motes = [
-            [rng.random(), rng.random(), rng.uniform(1.0, 2.4), rng.uniform(0.00018, 0.00048), rng.uniform(0, math.tau)]
-            for _ in range(32)
-        ]
         self.set_hexpand(True)
         self.set_vexpand(True)
         self.set_can_target(False)
-        self.set_draw_func(self._on_draw)
-        self.add_tick_callback(self._on_tick)
 
-    def set_accent(self, hx: str) -> None:
-        self._target_rgb = list(hex_to_rgb01(hx))
+        self._pic_a = Gtk.Picture()
+        self._pic_a.set_content_fit(Gtk.ContentFit.COVER)
+        self._pic_a.set_can_shrink(True)
 
-    def set_wallpaper_path(self, path: Path | None) -> None:
+        self._pic_b = Gtk.Picture()
+        self._pic_b.set_content_fit(Gtk.ContentFit.COVER)
+        self._pic_b.set_can_shrink(True)
+        self._pic_b.set_opacity(0.0)
+
+        self._scrim = Gtk.Box()
+        self._scrim.add_css_class("gpu-scrim")
+        self._scrim.set_hexpand(True)
+        self._scrim.set_vexpand(True)
+
+        self.set_child(self._pic_a)
+        self.add_overlay(self._pic_b)
+        self.add_overlay(self._scrim)
+
+        self._front_is_a = True
+        self._current_path: str | None = None
+        self._anim = None
+        self._tex_cache: dict[str, Gdk.Texture] = {}
+
+    def _get_tex(self, sp: str) -> Gdk.Texture | None:
+        tex = self._tex_cache.get(sp)
+        if tex is None:
+            try:
+                tex = Gdk.Texture.new_from_filename(sp)
+                self._tex_cache[sp] = tex
+            except Exception:
+                return None
+        return tex
+
+    def set_wallpaper_path(self, path: Path | None, animate: bool = True) -> None:
         if not path or not path.exists():
             return
-        key = str(path)
-        surf = self._cache.get(key)
-        if surf is None:
-            surf = self._load_surface(path)
-            if surf is not None:
-                self._cache[key] = surf
-        if surf is not None and surf is not self._curr_surf:
-            self._prev_surf = self._curr_surf
-            self._curr_surf = surf
-            self._fade = 0.0 if self._prev_surf is not None else 1.0
-            self.queue_draw()
-
-    def _load_surface(self, path: Path):
-        try:
-            import cairo
-            from PIL import Image
-            img = Image.open(path).convert("RGBA")
-            img.thumbnail((1600, 900))
-            w, h = img.size
-            # PIL RGBA -> Cairo ARGB32 (little-endian BGRA)
-            r, g, b, a = img.split()
-            bgra = Image.merge("RGBA", (b, g, r, a)).tobytes()
-            data = bytearray(bgra)
-            return cairo.ImageSurface.create_for_data(data, cairo.FORMAT_ARGB32, w, h, w * 4)
-        except Exception:
-            return None
-
-    def _on_tick(self, _w, _c):
-        self._t += 0.016
-        if self._fade < 1.0:
-            self._fade = min(1.0, self._fade + 0.045)
-        for i in range(3):
-            self._rgb[i] += (self._target_rgb[i] - self._rgb[i]) * 0.09
-        for m in self._motes:
-            m[1] -= m[3]
-            if m[1] < -0.04:
-                m[1] = 1.04
-        self.queue_draw()
-        return True
-
-    def _draw_cover(self, cr, surf, w, h, alpha: float):
-        sw, sh = surf.get_width(), surf.get_height()
-        if sw <= 0 or sh <= 0:
+        sp = str(path)
+        if sp == self._current_path:
             return
-        scale = max(w / sw, h / sh)
-        dx = (w - sw * scale) / 2.0
-        dy = (h - sh * scale) / 2.0
-        cr.save()
-        cr.translate(dx, dy)
-        cr.scale(scale, scale)
-        cr.set_source_surface(surf, 0, 0)
-        cr.paint_with_alpha(alpha)
-        cr.restore()
-
-    def _on_draw(self, _a, cr, w, h):
-        import cairo
-        if w <= 0 or h <= 0:
+        tex = self._get_tex(sp)
+        if tex is None:
             return
-        cr.set_source_rgb(0.04, 0.05, 0.07)
-        cr.rectangle(0, 0, w, h)
-        cr.fill()
+        first = self._current_path is None
+        self._current_path = sp
 
-        if self._prev_surf is not None and self._fade < 1.0:
-            self._draw_cover(cr, self._prev_surf, w, h, 1.0)
-        if self._curr_surf is not None:
-            ease = 1.0 - (1.0 - self._fade) ** 3
-            self._draw_cover(cr, self._curr_surf, w, h, ease)
+        if first or not animate:
+            self._pic_a.set_paintable(tex)
+            self._pic_a.set_opacity(1.0)
+            self._pic_b.set_opacity(0.0)
+            self._front_is_a = True
+            return
 
-        # Dark editorial vignette scrim (keeps wallpaper vivid while making text razor-legible)
-        vig = cairo.RadialGradient(w * 0.5, h * 0.45, min(w, h) * 0.12, w * 0.5, h * 0.5, max(w, h) * 0.72)
-        vig.add_color_stop_rgba(0.0, 0.03, 0.04, 0.06, 0.42)
-        vig.add_color_stop_rgba(1.0, 0.02, 0.03, 0.05, 0.78)
-        cr.set_source(vig)
-        cr.rectangle(0, 0, w, h)
-        cr.fill()
-
-        # Subtle floating motes tinted with live accent color
-        r, g, b = self._rgb
-        for mx, my, rad, _spd, ph in self._motes:
-            x = (mx + math.sin(self._t * 0.55 + ph) * 0.012) * w
-            y = my * h
-            alpha = 0.15 + 0.18 * (0.5 + 0.5 * math.sin(self._t * 1.4 + ph))
-            cr.set_source_rgba(r, g, b, alpha)
-            cr.arc(x, y, rad, 0, math.tau)
-            cr.fill()
+        if self._front_is_a:
+            self._pic_b.set_paintable(tex)
+            self._pic_b.set_opacity(0.0)
+            target = Adw.CallbackAnimationTarget.new(lambda v: self._pic_b.set_opacity(v))
+            anim = Adw.TimedAnimation.new(self._pic_b, 0.0, 1.0, 280, target)
+            anim.set_easing(Adw.Easing.EASE_OUT_CUBIC)
+            self._front_is_a = False
+        else:
+            self._pic_a.set_paintable(tex)
+            self._pic_a.set_opacity(1.0)
+            target = Adw.CallbackAnimationTarget.new(lambda v: self._pic_b.set_opacity(1.0 - v))
+            anim = Adw.TimedAnimation.new(self._pic_b, 0.0, 1.0, 280, target)
+            anim.set_easing(Adw.Easing.EASE_OUT_CUBIC)
+            self._front_is_a = True
+        self._anim = anim
+        anim.play()
 
 
 # ── Interactive Bar & Dock + Drag/Resize/Skew Desktop Widgets Canvas ──────────
 
 class InteractiveDesktopCanvas(Gtk.DrawingArea):
     """
-    mode='bar': Smoothly animated Saltator Bar & Dock mockup over wallpaper.
-    mode='widgets': Interactive Desktop Widget Customizer (drag giant clock, drag corner handle to scale/skew like 00:35-00:39, spinning vinyl disc, live audio wave, calendar, weather & stats!).
+    mode='bar': On-demand Bar & Dock preview (0% CPU when idle — only redraws on click!).
+    mode='widgets': Interactive Desktop Widget Customizer (only ticks while step 3 is active!).
     """
 
     def __init__(self, mode: str, get_state_fn):
@@ -556,14 +524,14 @@ class InteractiveDesktopCanvas(Gtk.DrawingArea):
         self._mode = mode
         self._get_state = get_state_fn
         self._phase = 0.0
-        self._drag_target = None  # "clock_move" | "clock_transform" | "vinyl_move"
+        self._drag_target = None
         self._drag_start = (0.0, 0.0)
         self._orig_vals = ()
+        self._tick_id = 0
 
         self.set_hexpand(True)
         self.set_vexpand(True)
         self.set_draw_func(self._on_draw)
-        self.add_tick_callback(self._on_tick)
 
         if mode == "widgets":
             drag = Gtk.GestureDrag()
@@ -572,8 +540,17 @@ class InteractiveDesktopCanvas(Gtk.DrawingArea):
             drag.connect("drag-end", self._on_drag_end)
             self.add_controller(drag)
 
-    def _on_tick(self, _w, _c):
-        self._phase += 0.038
+    def set_animating(self, active: bool) -> None:
+        if self._mode != "widgets":
+            return
+        if active and self._tick_id == 0:
+            self._tick_id = GLib.timeout_add(33, self._on_tick_30fps)
+        elif not active and self._tick_id != 0:
+            GLib.source_remove(self._tick_id)
+            self._tick_id = 0
+
+    def _on_tick_30fps(self):
+        self._phase += 0.065
         self.queue_draw()
         return True
 
@@ -1008,6 +985,10 @@ scrolledwindow, viewport, stack, overlay {{
     background-color: transparent;
     background-image: none;
 }}
+.gpu-scrim {{
+    background-color: rgba(7, 9, 13, 0.44);
+    background-image: radial-gradient(ellipse at 50% 45%, rgba(7, 9, 13, 0.16) 0%, rgba(4, 6, 9, 0.76) 100%);
+}}
 .seg-btn {{
     background-color: rgba(255, 255, 255, 0.16);
     border: none;
@@ -1189,6 +1170,7 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
         self.accent = "#e6eaf2"
         self.hit_keys: set[str] = set()
         self._tw_timers: list[int] = []
+        self._anims: list[object] = []
 
         self.state = {
             "de": de,
@@ -1240,8 +1222,8 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
         self.add_controller(key_ctrl)
 
         self.root_overlay = Gtk.Overlay()
-        self.backdrop = CrossfadeWallpaper()
-        self.backdrop.set_wallpaper_path(find_wallpaper(self.selected_wp))
+        self.backdrop = GPUCrossfadeBackdrop()
+        self.backdrop.set_wallpaper_path(find_wallpaper(self.selected_wp), animate=False)
         self.root_overlay.set_child(self.backdrop)
 
         self.fg_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -1270,6 +1252,7 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
             except Exception:
                 pass
         self._tw_timers.clear()
+        self._anims.clear()
 
     def _typewrite(self, label: Gtk.Label, full_text: str) -> None:
         """Saltator typewriter heading with solid block cursor (█)."""
@@ -1284,26 +1267,29 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
             label.set_label(full_text)
             return False
 
-        self._tw_timers.append(GLib.timeout_add(26, tick))
+        self._tw_timers.append(GLib.timeout_add(24, tick))
 
-    def _cascade_fade(self, widgets: list[Gtk.Widget], delay_step: int = 45) -> None:
+    def _cascade_fade(self, widgets: list[Gtk.Widget], delay_step: int = 38) -> None:
         for idx, w in enumerate(widgets):
             w.set_opacity(0.0)
             def reveal(widget=w):
                 target = Adw.CallbackAnimationTarget.new(lambda v, ww=widget: ww.set_opacity(v))
-                anim = Adw.TimedAnimation.new(widget, 0.0, 1.0, 260, target)
+                anim = Adw.TimedAnimation.new(widget, 0.0, 1.0, 220, target)
                 anim.set_easing(Adw.Easing.EASE_OUT_CUBIC)
+                self._anims.append(anim)
                 anim.play()
                 return False
-            self._tw_timers.append(GLib.timeout_add(90 + idx * delay_step, reveal))
+            self._tw_timers.append(GLib.timeout_add(70 + idx * delay_step, reveal))
 
     def _apply_accent_css(self) -> None:
         self.state["accent"] = self.accent
         self._css_prov.load_from_string(build_dynamic_css(self.accent))
-        if hasattr(self, "backdrop"):
-            self.backdrop.set_accent(self.accent)
         if hasattr(self, "wordmark"):
             self.wordmark.set_accent(self.accent)
+        if hasattr(self, "bar_canvas"):
+            self.bar_canvas.queue_draw()
+        if hasattr(self, "widgets_canvas"):
+            self.widgets_canvas.queue_draw()
 
     def _recompute_accent(self) -> None:
         if self.color_mode == "mono":
@@ -1407,6 +1393,10 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
         self._clear_timers()
         self.step = idx
         self.stack.set_visible_child_name(f"p{idx}")
+        if hasattr(self, "widgets_canvas"):
+            self.widgets_canvas.set_animating(idx == 3)
+        if hasattr(self, "bar_canvas") and idx == 2:
+            self.bar_canvas.queue_draw()
 
         for i, sb in enumerate(self.seg_btns):
             sb.remove_css_class("active")
@@ -1439,6 +1429,8 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
 
     def finish_and_close(self) -> None:
         self._clear_timers()
+        if hasattr(self, "widgets_canvas"):
+            self.widgets_canvas.set_animating(False)
         if not self.dry_run:
             STATE_DIR.mkdir(parents=True, exist_ok=True)
             chk = getattr(self, "chk_show_next", None)
@@ -1516,7 +1508,13 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
             ov.set_size_request(280, 152)
             p = find_wallpaper(fname)
             if p:
-                pic = Gtk.Picture.new_for_filename(str(p))
+                pic = Gtk.Picture()
+                try:
+                    from gi.repository import GdkPixbuf
+                    pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(p), 360, 202, True)
+                    pic.set_paintable(Gdk.Texture.new_for_pixbuf(pb))
+                except Exception:
+                    pic.set_filename(str(p))
                 pic.set_content_fit(Gtk.ContentFit.COVER)
                 pic.set_can_shrink(True)
                 ov.set_child(pic)
@@ -1686,6 +1684,8 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
         return outer
 
     def _on_bar_change(self) -> None:
+        if hasattr(self, "bar_canvas"):
+            self.bar_canvas.queue_draw()
         apply_bar_and_dock(self.de, self.state, self.dry_run)
 
     # ── Step 3: Interactive Drag/Resize/Skew Desktop Widgets (00:32–00:42!) ──
@@ -1767,6 +1767,10 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
         return outer
 
     def _on_desktop_change(self) -> None:
+        if hasattr(self, "widgets_canvas"):
+            self.widgets_canvas.queue_draw()
+        if hasattr(self, "bar_canvas"):
+            self.bar_canvas.queue_draw()
         apply_desktop_customizer(self.de, self.state, self.dry_run)
 
     # ── Step 4: Your Apps (exact 00:25–00:27!) ────────────────────────────────
