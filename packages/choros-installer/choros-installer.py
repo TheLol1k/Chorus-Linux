@@ -11,7 +11,7 @@ from PyQt6.QtGui import QPixmap, QIcon
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QDialog, QWidget, QVBoxLayout, QHBoxLayout,
     QGridLayout, QLabel, QPushButton, QStackedWidget, QFrame, QLineEdit,
-    QComboBox, QCompleter, QProgressBar, QPlainTextEdit, QMessageBox, QScrollArea
+    QComboBox, QCompleter, QCheckBox, QProgressBar, QPlainTextEdit, QMessageBox, QScrollArea
 )
 
 ASSETS_DIR = Path("/usr/share/choros/installer")
@@ -467,6 +467,33 @@ QPushButton#secondaryBtn:hover { background-color: #24314d; border-color: #38bdf
 QPushButton#secondaryBtn:disabled { color: #475569; border-color: #1e293b; }
 QFrame#infoBox { background-color: #172034; border: 1px solid #26334f; border-radius: 12px; padding: 10px; }
 QFrame#accentBox { background-color: #112636; border: 1px solid #0ea5e9; border-radius: 12px; }
+QFrame#subPill {
+    background-color: #121b2e; border: 1px solid #263554; border-radius: 12px;
+}
+QFrame#subPill[selected="true"] {
+    background-color: #162942; border: 2px solid #00f5d4;
+}
+QPushButton#subCardBtn {
+    background: transparent; color: #cbd5e1; border: none; text-align: left;
+    padding: 10px 12px 6px 12px; font-weight: 600;
+}
+QPushButton#subCardBtn[selected="true"] { color: #ffffff; }
+QCheckBox#subCheck {
+    color: #94a3b8; font-size: 12px; font-weight: 600; spacing: 8px;
+    padding: 4px 12px 10px 12px;
+}
+QCheckBox#subCheck:checked { color: #00f5d4; }
+QCheckBox#subCheck:disabled { color: #64748b; }
+QCheckBox#subCheck::indicator {
+    width: 15px; height: 15px; border-radius: 4px;
+    border: 1px solid #3b4f75; background-color: #0b0f1a;
+}
+QCheckBox#subCheck::indicator:checked {
+    background-color: #00f5d4; border-color: #00f5d4;
+}
+QCheckBox#subCheck::indicator:checked:disabled {
+    background-color: #164e63; border-color: #0e7490;
+}
 QLineEdit, QComboBox {
     background-color: #0b0f1a; color: #f8fafc; border: 1px solid #2a3959;
     border-radius: 10px; padding: 8px 12px; font-size: 13px;
@@ -561,6 +588,21 @@ OPTIONAL_APPS = [
     ("steam", "Steam", ["steam", "gamemode", "lib32-gamemode", "mangohud"], True),
     ("spotify", "Spotify", ["spotify-launcher"], False),
 ]
+
+AI_AND_TOOLS = [
+    ("opencode", "OpenCode", "Бесплатный ИИ-агент для вашей системы", ["opencode-desktop"], False),
+    ("chatgpt", "ChatGPT", "ИИ-агент от OpenAI Codex + ChatGPT", ["chatgpt-desktop"], False),
+    ("claude", "Claude", "ИИ-агент для компьютера от Anthropic + чат с Claude", ["claude-desktop"], False),
+    ("antigravity", "Antigravity", "ИИ-агент для компьютера от Google", ["antigravity"], False),
+    ("zapret", "Zapret", "Обход блокировок Discord и YouTube в России (service.sh в меню)", ["nftables"], False),
+]
+
+ZAPRET_ICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <rect width="128" height="128" rx="28" fill="#0b1020"/>
+  <path d="M64 18L104 34V62C104 86.5 87 104.5 64 112C41 104.5 24 86.5 24 62V34L64 18Z" stroke="#00f5d4" stroke-width="6" fill="#132238"/>
+  <path d="M70 38L44 68H63L58 92L84 62H65L70 38Z" fill="#00f5d4"/>
+</svg>
+"""
 
 BASE_PACKAGES = [
     "base", "base-devel", "linux-cachyos", "linux-cachyos-headers", "linux-firmware",
@@ -887,6 +929,9 @@ class InstallWorker(QThread):
             for k, _, p, _ in OPTIONAL_APPS:
                 if cfg["apps"].get(k):
                     pkgs.extend(p)
+            for k, _, _, p, _ in AI_AND_TOOLS:
+                if cfg.get("extra_tools", {}).get(k):
+                    pkgs.extend(p)
             pkgs = list(dict.fromkeys(pkgs))
 
             pac_state = {"pct": 35, "dl": 0, "inst": 0}
@@ -988,8 +1033,18 @@ class InstallWorker(QThread):
             Path("/mnt/etc/sudoers.d/10-wheel").write_text("%wheel ALL=(ALL:ALL) ALL\n")
             os.chmod("/mnt/etc/sudoers.d/10-wheel", 0o440)
 
-            self.progress.emit(90, "Applying ChorOS defaults, themes & Limine bootloader...")
+            self.progress.emit(86, "Applying ChorOS defaults, themes & optional tools...")
             self.run_cmd(["/usr/local/bin/choros-postinstall"], chroot=True)
+
+            # Optional AI-Unlocker for Antigravity (https://github.com/confeden/Antigravity)
+            if cfg.get("extra_tools", {}).get("antigravity") and cfg.get("ai_unlocker", True):
+                self.install_ai_unlocker(user)
+
+            # Optional Zapret (https://github.com/Sergeydigl3/zapret-discord-youtube-linux)
+            if cfg.get("extra_tools", {}).get("zapret"):
+                self.install_zapret(user)
+
+            self.progress.emit(92, "Building initramfs & installing Limine bootloader...")
             self.run_cmd(["mkinitcpio", "-P"], chroot=True)
             self.run_cmd(["/usr/local/bin/choros-setup-limine"], chroot=True)
 
@@ -1001,6 +1056,115 @@ class InstallWorker(QThread):
             self.finished_ok.emit(False, str(e))
         finally:
             self.cleanup_mounts(target_disk)
+
+    def install_ai_unlocker(self, user):
+        """Download and install latest Linux AI-Unlocker into the user's home and app menu."""
+        try:
+            self.log.emit("[ChorOS] Installing AI-Unlocker (https://github.com/confeden/Antigravity)...")
+            api_json = subprocess.check_output(
+                ["curl", "-fsSL", "--max-time", "20", "-H", "Accept: application/vnd.github+json",
+                 "https://api.github.com/repos/confeden/Antigravity/releases/latest"],
+                text=True
+            )
+            rel = json.loads(api_json)
+            tar_url = ""
+            for asset in rel.get("assets", []):
+                name = asset.get("name", "")
+                if name.endswith("_linux.tar.gz") or ("linux" in name.lower() and name.endswith(".tar.gz")):
+                    tar_url = asset.get("browser_download_url", "")
+                    break
+            if not tar_url:
+                self.log.emit("[WARN] AI-Unlocker Linux archive not found in latest release, skipping.")
+                return
+
+            tmp_tar = "/tmp/choros-ai-unlocker.tar.gz"
+            tmp_dir = "/tmp/choros-ai-unlocker-extract"
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+            os.makedirs(tmp_dir, exist_ok=True)
+            self.run_cmd(["curl", "-fsSL", "--max-time", "60", tar_url, "-o", tmp_tar])
+            self.run_cmd(["tar", "-xzf", tmp_tar, "-C", tmp_dir])
+
+            # Locate unpacked folder containing ag_unlocker
+            src_dir = None
+            for root_d, _, files in os.walk(tmp_dir):
+                if "ag_unlocker" in files:
+                    src_dir = Path(root_d)
+                    break
+            if not src_dir:
+                self.log.emit("[WARN] ag_unlocker binary not found inside archive, skipping.")
+                return
+
+            app_dir = Path(f"/mnt/home/{user}/.local/share/ag-unlocker")
+            desk_dir = Path(f"/mnt/home/{user}/.local/share/applications")
+            os.makedirs(app_dir, exist_ok=True)
+            os.makedirs(desk_dir, exist_ok=True)
+
+            for fname in ("ag_unlocker", "launch.sh", "icon.png", "NotoSans-OFL.txt"):
+                fp = src_dir / fname
+                if fp.exists():
+                    shutil.copy2(fp, app_dir / fname)
+            for exe in ("ag_unlocker", "launch.sh"):
+                ep = app_dir / exe
+                if ep.exists():
+                    os.chmod(ep, 0o755)
+
+            user_app_dir = f"/home/{user}/.local/share/ag-unlocker"
+            icon_line = f"Icon={user_app_dir}/icon.png" if (app_dir / "icon.png").exists() else "Icon=choros-logo"
+            (desk_dir / "ag-unlocker.desktop").write_text(
+                "[Desktop Entry]\n"
+                "Type=Application\n"
+                "Version=1.0\n"
+                "Name=AI Unlocker\n"
+                "Comment=Разблокировать Antigravity 2.0 / IDE / CLI\n"
+                f'Exec=bash "{user_app_dir}/launch.sh"\n'
+                f"{icon_line}\n"
+                "Terminal=false\n"
+                "Categories=Utility;Network;\n"
+                "StartupNotify=false\n"
+            )
+            self.run_cmd(["chown", "-R", f"{user}:{user}", f"/home/{user}/.local"], chroot=True)
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+            if os.path.exists(tmp_tar):
+                os.remove(tmp_tar)
+            self.log.emit("[ChorOS] AI-Unlocker installed and added to the application menu.")
+        except Exception as e:
+            self.log.emit(f"[WARN] AI-Unlocker installation skipped due to error: {e}")
+
+    def install_zapret(self, user):
+        """Clone Sergeydigl3/zapret-discord-youtube-linux, download deps, and add service.sh desktop icon."""
+        try:
+            self.log.emit("[ChorOS] Installing Zapret (https://github.com/Sergeydigl3/zapret-discord-youtube-linux)...")
+            target = "/mnt/opt/zapret-discord-youtube-linux"
+            shutil.rmtree(target, ignore_errors=True)
+            self.run_cmd(["git", "clone", "--depth", "1", "https://github.com/Sergeydigl3/zapret-discord-youtube-linux.git", target])
+            svc = Path(target) / "service.sh"
+            if svc.exists():
+                os.chmod(svc, 0o755)
+            self.run_cmd(["chown", "-R", f"{user}:{user}", "/opt/zapret-discord-youtube-linux"], chroot=True)
+            # Pre-download recommended nfqws + Flowseal strategies inside chroot (non-fatal)
+            subprocess.run(
+                ["arch-chroot", "/mnt", "su", "-", user, "-c",
+                 "cd /opt/zapret-discord-youtube-linux && ./service.sh download-deps --default"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            )
+
+            os.makedirs("/mnt/usr/share/pixmaps", exist_ok=True)
+            os.makedirs("/mnt/usr/share/applications", exist_ok=True)
+            Path("/mnt/usr/share/pixmaps/choros-zapret.svg").write_text(ZAPRET_ICON_SVG)
+            Path("/mnt/usr/share/applications/zapret-service.desktop").write_text(
+                "[Desktop Entry]\n"
+                "Type=Application\n"
+                "Name=Zapret (Discord & YouTube)\n"
+                "GenericName=Zapret Service\n"
+                "Comment=Обход блокировок Discord и YouTube в России (service.sh)\n"
+                "Exec=alacritty --working-directory /opt/zapret-discord-youtube-linux -e bash -c './service.sh; echo \"\"; read -r -p \"Нажмите Enter для выхода...\"'\n"
+                "Icon=choros-zapret\n"
+                "Terminal=false\n"
+                "Categories=Network;System;\n"
+            )
+            self.log.emit("[ChorOS] Zapret installed with service.sh launcher in the application menu.")
+        except Exception as e:
+            self.log.emit(f"[WARN] Zapret installation skipped due to error: {e}")
 
 
 class ChorosInstaller(QMainWindow):
@@ -1033,6 +1197,8 @@ class ChorosInstaller(QMainWindow):
             "de": "kde",
             "gpu": self._detected_gpu_key,
             "apps": {k: default for k, _, _, default in OPTIONAL_APPS},
+            "extra_tools": {k: default for k, _, _, _, default in AI_AND_TOOLS},
+            "ai_unlocker": True,
             "username": "user",
             "hostname": "choros-pc",
             "password": "",
@@ -1503,6 +1669,46 @@ class ChorosInstaller(QMainWindow):
             self.app_btns[k] = btn
         lay.addLayout(app_row)
 
+        self.lbl_ai_sec = QLabel("AI-АГЕНТЫ И ДОП. ИНСТРУМЕНТЫ / AI AGENTS & TOOLS", objectName="sectionLabel")
+        lay.addWidget(self.lbl_ai_sec)
+        ai_grid = QGridLayout()
+        ai_grid.setSpacing(8)
+        self.extra_btns = {}
+        self.antigravity_pill = None
+        self.chk_ai_unlocker = None
+
+        for i, (k, name, desc, _, _) in enumerate(AI_AND_TOOLS):
+            if k == "antigravity":
+                pill = QFrame(objectName="subPill")
+                pl = QVBoxLayout(pill)
+                pl.setContentsMargins(0, 0, 0, 0)
+                pl.setSpacing(0)
+                btn = QPushButton(f"+ {name}\n{desc}", objectName="subCardBtn")
+                btn.setCursor(Qt.CursorShape.PointingHandCursor)
+                btn.clicked.connect(lambda _, key=k: self.toggle_extra(key))
+                pl.addWidget(btn)
+
+                chk = QCheckBox("Установить AI-Unlocker", objectName="subCheck")
+                chk.setCursor(Qt.CursorShape.PointingHandCursor)
+                chk.setChecked(True)
+                chk.toggled.connect(lambda checked: self.cfg.update(ai_unlocker=checked))
+                pl.addWidget(chk)
+
+                self.antigravity_pill = pill
+                self.chk_ai_unlocker = chk
+                self.extra_btns[k] = btn
+                ai_grid.addWidget(pill, i // 2, i % 2)
+            else:
+                btn = QPushButton(f"+ {name}\n{desc}", objectName="card")
+                btn.setCursor(Qt.CursorShape.PointingHandCursor)
+                btn.clicked.connect(lambda _, key=k: self.toggle_extra(key))
+                self.extra_btns[k] = btn
+                if k == "zapret":
+                    ai_grid.addWidget(btn, i // 2, 0, 1, 2)
+                else:
+                    ai_grid.addWidget(btn, i // 2, i % 2)
+        lay.addLayout(ai_grid)
+
         mand = QFrame(objectName="accentBox")
         ml = QVBoxLayout(mand)
         ml.setContentsMargins(14, 10, 14, 10)
@@ -1538,6 +1744,10 @@ class ChorosInstaller(QMainWindow):
         self.cfg["apps"][k] = not self.cfg["apps"][k]
         self.refresh_apps()
 
+    def toggle_extra(self, k):
+        self.cfg["extra_tools"][k] = not self.cfg["extra_tools"][k]
+        self.refresh_apps()
+
     def refresh_apps(self):
         for k, name, _, _ in OPTIONAL_APPS:
             sel = self.cfg["apps"][k]
@@ -1545,6 +1755,19 @@ class ChorosInstaller(QMainWindow):
             btn.setText(f"✓ {name}" if sel else f"+ {name}")
             btn.setProperty("selected", sel)
             btn.style().unpolish(btn); btn.style().polish(btn)
+
+        for k, name, desc, _, _ in AI_AND_TOOLS:
+            sel = self.cfg["extra_tools"][k]
+            btn = self.extra_btns[k]
+            btn.setText(f"✓ {name}\n{desc}" if sel else f"+ {name}\n{desc}")
+            btn.setProperty("selected", sel)
+            btn.style().unpolish(btn); btn.style().polish(btn)
+            if k == "antigravity" and self.antigravity_pill is not None:
+                self.antigravity_pill.setProperty("selected", sel)
+                self.antigravity_pill.style().unpolish(self.antigravity_pill)
+                self.antigravity_pill.style().polish(self.antigravity_pill)
+                if self.chk_ai_unlocker is not None:
+                    self.chk_ai_unlocker.setEnabled(sel)
 
     def build_user_page(self):
         w = QWidget()
@@ -1640,6 +1863,12 @@ class ChorosInstaller(QMainWindow):
         lang_name = dict((c, n) for c, n, _, _, _ in LANGUAGES)[self.cfg["lang"]]
         kb_str = self.cfg["kb1"] if (self.cfg["kb2"] in ("none", "", self.cfg["kb1"])) else f"{self.cfg['kb1']} + {self.cfg['kb2']} (Alt+Shift)"
         apps = [n for k, n, _, _ in OPTIONAL_APPS if self.cfg["apps"][k]]
+        for k, n, _, _, _ in AI_AND_TOOLS:
+            if self.cfg["extra_tools"].get(k):
+                if k == "antigravity" and self.cfg.get("ai_unlocker", True):
+                    apps.append(f"{n} + AI-Unlocker")
+                else:
+                    apps.append(n)
         disk_txt = f"Erase {self.cfg['disk']} (Btrfs)" if self.cfg["part_mode"] == "erase" else f"Dual-boot: EFI={self.cfg['efi_part']}, Root={self.cfg['root_part']} (Btrfs)"
 
         boot_mode_txt = "Limine (UEFI + Windows 11 auto-detect)" if self._efi_ok else "Limine (Legacy BIOS / MBR)"
