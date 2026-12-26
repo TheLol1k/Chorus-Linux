@@ -1,5 +1,5 @@
 pkgname=choros-welcome
-pkgver=1.0.0
+pkgver=2.0.0
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) adaptive First Start Guide & Desktop Setup Hub (GTK4/libadwaita)"
 arch=('any')

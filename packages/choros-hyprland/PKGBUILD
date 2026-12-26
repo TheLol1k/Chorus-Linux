@@ -1,5 +1,5 @@
 pkgname=choros-hyprland
-pkgver=1.2.5
+pkgver=1.2.6
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) default Hyprland 0.57+ (Lua) + Noctalia Shell configuration"
 arch=('any')
@@ -186,9 +186,9 @@ hl.config({
         inactive_opacity = 0.96,
         blur = {
             enabled  = true,
-            size     = 6,
-            passes   = 2,
-            vibrancy = 0.1696,
+            size     = 8,
+            passes   = 3,
+            vibrancy = 0.22,
         },
         shadow = {
             enabled      = true,
@@ -235,6 +235,15 @@ hl.gesture({
     fingers   = 3,
     direction = "horizontal",
     action    = "workspace",
+})
+
+-- Floating frosted-glass ChorOS First Start Guide window
+hl.window_rule({
+    name   = "choros-welcome-glass",
+    match  = { class = "^org\\.choros\\.Welcome$" },
+    float  = true,
+    center = true,
+    size   = "1020 680",
 })
 
 -- Keybindings (supports both full-size and 60% keyboards)
