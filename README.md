@@ -8,7 +8,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/TheLol1k/Chorus-Linux/releases/latest"><img src="https://img.shields.io/badge/Скачать-v2.7.0_ISO-00c9b7?style=for-the-badge&logo=github&logoColor=ffffff" alt="Скачать v2.7.0 ISO" /></a>
+    <a href="https://github.com/TheLol1k/Chorus-Linux/releases/latest"><img src="https://img.shields.io/badge/Скачать-v3.0.0_ISO-00c9b7?style=for-the-badge&logo=github&logoColor=ffffff" alt="Скачать v3.0.0 ISO" /></a>
     <a href="https://t.me/chorusos"><img src="https://img.shields.io/badge/Telegram-@chorusos-26A5E4?style=for-the-badge&logo=telegram&logoColor=ffffff" alt="Telegram @chorusos" /></a>
     <a href="https://thelol1k.github.io/Chorus-Linux/"><img src="https://img.shields.io/badge/Сайт-ChorOS-0d111c?style=for-the-badge&logo=googlechrome&logoColor=00f5d4" alt="Сайт ChorOS" /></a>
     <img src="https://img.shields.io/badge/Arch_Linux-Base-0d111c?style=for-the-badge&logo=archlinux&logoColor=00f5d4" alt="Arch Linux" />
