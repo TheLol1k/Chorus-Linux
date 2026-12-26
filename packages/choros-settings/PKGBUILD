@@ -1,5 +1,5 @@
 pkgname=choros-settings
-pkgver=1.2.3
+pkgver=1.2.4
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) post-install defaults, DE theming, default browser and CachyOS CPU repo optimizer"
 arch=('any')
@@ -8,7 +8,23 @@ depends=('bash')
 install=choros-settings.install
 
 package() {
-  install -dm755 "${pkgdir}/usr/local/bin" "${pkgdir}/etc/choros" "${pkgdir}/etc/skel/.config/alacritty" "${pkgdir}/etc/skel/.config/autostart" "${pkgdir}/usr/share/applications" "${pkgdir}/etc/xdg/autostart"
+  install -dm755 "${pkgdir}/usr/local/bin" "${pkgdir}/etc/choros" "${pkgdir}/etc/skel/.config/alacritty" "${pkgdir}/etc/skel/.config/autostart" "${pkgdir}/usr/share/applications" "${pkgdir}/etc/xdg/autostart" "${pkgdir}/usr/share/libalpm/hooks"
+
+  # Pacman hook: ensure Xfce 4.20 default fallback backdrop (xfce-x.svg) ALWAYS points to ChorOS Dark 2K
+  cat > "${pkgdir}/usr/share/libalpm/hooks/choros-xfce-wallpaper.hook" <<'XFCEHOOK'
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = xfdesktop
+Target = choros-wallpapers
+Target = choros-settings
+
+[Action]
+Description = Setting ChorOS Dark 2K as default Xfce backdrop...
+When = PostTransaction
+Exec = /bin/sh -c '[ -f /usr/share/backgrounds/choros/choros-dark.jpg ] && [ -d /usr/share/backgrounds/xfce ] && ln -sf /usr/share/backgrounds/choros/choros-dark.jpg /usr/share/backgrounds/xfce/xfce-x.svg || true'
+XFCEHOOK
 
   # One-shot KDE Plasma 6 dark monochrome theme, 2K wallpaper & white ChorOS Start (Kickoff) icon
   cat > "${pkgdir}/usr/local/bin/choros-apply-kde-wallpaper" <<'KDEWP'
@@ -101,7 +117,7 @@ apply_all() {
     [ -n "${xmons}" ] && monitors="${monitors} ${xmons}"
   fi
 
-  # Update any existing last-image properties created by xfdesktop
+  # Update any existing monitor nodes or last-image properties created by xfdesktop 4.20 (including EDID names)
   local prop
   for prop in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep -E 'last-image$'); do
     xfconf-query -c xfce4-desktop -p "${prop}" -s "${WP}" >/dev/null 2>&1 || true
@@ -109,6 +125,9 @@ apply_all() {
     xfconf-query -c xfce4-desktop -p "${base}/image-style" -n -t int -s 5 >/dev/null 2>&1 || true
     xfconf-query -c xfce4-desktop -p "${base}/color-style" -n -t int -s 0 >/dev/null 2>&1 || true
   done
+  local detected_mons
+  detected_mons="$(xfconf-query -c xfce4-desktop -l 2>/dev/null | awk -F/ '/^\/backdrop\/screen0\/monitor/{print $4}' | sort -u)"
+  [ -n "${detected_mons}" ] && monitors="${monitors} ${detected_mons}"
 
   # Proactively set on every connected monitor across workspace0..workspace3
   local mon ws
@@ -597,6 +616,9 @@ _launch=Meta+E
 KSHORT
 
 # 6. Configure default dark monochrome theme, polkit agent, wallpaper, Alacritty & shortcuts for Xfce
+if [ -f /usr/share/backgrounds/choros/choros-dark.jpg ] && [ -d /usr/share/backgrounds/xfce ]; then
+  ln -sf /usr/share/backgrounds/choros/choros-dark.jpg /usr/share/backgrounds/xfce/xfce-x.svg
+fi
 mkdir -p /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml /etc/skel/.config/autostart
 cat > /etc/skel/.config/xfce4/helpers.rc <<'XFCEH'
 TerminalEmulator=alacritty

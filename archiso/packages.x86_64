@@ -33,6 +33,7 @@ xfce4-whiskermenu-plugin
 network-manager-applet
 pavucontrol
 adwaita-icon-theme
+gnome-themes-extra
 sddm
 alacritty
 dolphin

@@ -1,10 +1,10 @@
 [Unit]
-Description=Prepare liveuser home directory and Calamares configs
+Description=Prepare liveuser home directory, ChorOS Live wallpaper & dark theme
 Before=display-manager.service sddm.service
 
 [Service]
 Type=oneshot
-ExecStart=/bin/sh -c 'mkdir -p /home/liveuser && cp -rn /etc/skel/. /home/liveuser/ 2>/dev/null || true; chown -R 1000:1000 /home/liveuser; [ -d /etc/choros-calamares ] && cp -rf /etc/choros-calamares/. /etc/calamares/ 2>/dev/null || true'
+ExecStart=/bin/sh -c 'mkdir -p /home/liveuser/.config/xfce4/xfconf/xfce-perchannel-xml && cp -rn /etc/skel/. /home/liveuser/ 2>/dev/null || true; if [ -f /usr/share/backgrounds/choros/choros-dark.jpg ] && [ -d /usr/share/backgrounds/xfce ]; then ln -sf /usr/share/backgrounds/choros/choros-dark.jpg /usr/share/backgrounds/xfce/xfce-x.svg; fi; if [ ! -f /home/liveuser/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml ]; then printf "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<channel name=\"xsettings\" version=\"1.0\">\n  <property name=\"Net\" type=\"empty\">\n    <property name=\"ThemeName\" type=\"string\" value=\"Adwaita-dark\"/>\n    <property name=\"IconThemeName\" type=\"string\" value=\"Adwaita\"/>\n  </property>\n</channel>\n" > /home/liveuser/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml; fi; chown -R 1000:1000 /home/liveuser'
 RemainAfterExit=yes
 
 [Install]
