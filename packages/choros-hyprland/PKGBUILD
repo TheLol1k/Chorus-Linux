@@ -1,10 +1,10 @@
 pkgname=choros-hyprland
-pkgver=1.2.3
+pkgver=1.2.4
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) default Hyprland 0.57+ (Lua) + Noctalia Shell configuration"
 arch=('any')
 license=('MIT')
-depends=('hyprland' 'noctalia' 'noctalia-greeter' 'xdg-desktop-portal-hyprland' 'polkit-kde-agent' 'swaybg' 'grim' 'slurp' 'wl-clipboard' 'alacritty')
+depends=('hyprland' 'noctalia' 'noctalia-greeter' 'xdg-desktop-portal-hyprland' 'polkit-kde-agent' 'qt6ct' 'brightnessctl' 'swaybg' 'grim' 'slurp' 'wl-clipboard' 'alacritty')
 install=choros-hyprland.install
 
 package() {

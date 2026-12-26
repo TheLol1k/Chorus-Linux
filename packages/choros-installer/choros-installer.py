@@ -541,11 +541,11 @@ DES = [
     ("kde", "KDE Plasma", "Breeze Dark + ChorOS Start Icon (Noctalia Login)",
      ["plasma-meta", "noctalia-greeter", "konsole", "kde-gtk-config", "breeze-gtk"]),
     ("hyprland", "Hyprland + Noctalia", "Wayland tiling + Noctalia Shell & Login + 10 WS",
-     ["hyprland", "noctalia", "noctalia-greeter", "choros-hyprland", "xdg-desktop-portal-hyprland", "polkit-kde-agent", "swaybg", "grim", "slurp", "wl-clipboard", "wofi"]),
+     ["hyprland", "noctalia", "noctalia-greeter", "choros-hyprland", "xdg-desktop-portal-hyprland", "polkit-kde-agent", "qt6ct", "brightnessctl", "swaybg", "grim", "slurp", "wl-clipboard", "wofi"]),
     ("gnome", "GNOME", "Clean dark UI (Noctalia Login)",
-     ["gnome", "gnome-tweaks", "noctalia-greeter"]),
+     ["gnome", "gnome-tweaks", "gnome-themes-extra", "noctalia-greeter"]),
     ("xfce", "Xfce", "Ultra-fast lightweight desktop (Noctalia Login)",
-     ["xfce4", "xfce4-goodies", "xorg-xinit", "noctalia-greeter"]),
+     ["xfce4", "xfce4-goodies", "xfce4-whiskermenu-plugin", "xorg-server", "xorg-xinit", "network-manager-applet", "polkit-gnome", "gnome-themes-extra", "adwaita-icon-theme", "noctalia-greeter"]),
 ]
 
 GPUS = [

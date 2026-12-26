@@ -1,5 +1,5 @@
 pkgname=choros-settings
-pkgver=1.2.2
+pkgver=1.2.3
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) post-install defaults, DE theming, default browser and CachyOS CPU repo optimizer"
 arch=('any')
@@ -428,6 +428,10 @@ picture-uri='file:///usr/share/backgrounds/choros/default.jpg'
 picture-uri-dark='file:///usr/share/backgrounds/choros/default.jpg'
 picture-options='zoom'
 
+[org/gnome/desktop/screensaver]
+picture-uri='file:///usr/share/backgrounds/choros/default.jpg'
+picture-options='zoom'
+
 [org/gnome/desktop/default-applications/terminal]
 exec='alacritty'
 
@@ -456,12 +460,13 @@ name='Alacritty Terminal (60% Keyboard)'
 
 [org/gnome/desktop/wm/keybindings]
 close=['<Alt>F4', '<Super>q']
+switch-group=['<Alt>Above_Tab']
 DCONF
   command -v dconf &>/dev/null && dconf update || true
 fi
 
-# 5. Configure monochrome dark-gray & white theme, Alacritty & shortcuts for KDE Plasma + GTK
-mkdir -p /etc/skel/.config /etc/skel/.config/gtk-3.0 /etc/skel/.config/gtk-4.0 /usr/share/color-schemes
+# 5. Configure monochrome dark-gray & white theme, Alacritty & shortcuts for KDE Plasma + GTK + Qt6
+mkdir -p /etc/skel/.config /etc/skel/.config/gtk-3.0 /etc/skel/.config/gtk-4.0 /etc/skel/.config/qt6ct /usr/share/qt6ct/colors /usr/share/color-schemes
 cat > /usr/share/color-schemes/ChorOSMono.colors <<'KMONO'
 [General]
 ColorScheme=ChorOSMono
@@ -471,6 +476,38 @@ shadeSortColumn=true
 [Colors:Window]
 BackgroundAlternate=24,25,29
 BackgroundNormal=18,19,22
+ForegroundNormal=243,244,246
+ForegroundInactive=156,163,175
+DecorationFocus=245,245,245
+DecorationHover=209,213,219
+
+[Colors:Header]
+BackgroundAlternate=22,23,27
+BackgroundNormal=18,19,22
+ForegroundNormal=243,244,246
+ForegroundInactive=156,163,175
+DecorationFocus=245,245,245
+DecorationHover=209,213,219
+
+[Colors:Header][Inactive]
+BackgroundAlternate=18,19,22
+BackgroundNormal=14,15,18
+ForegroundNormal=156,163,175
+ForegroundInactive=115,120,130
+DecorationFocus=245,245,245
+DecorationHover=209,213,219
+
+[Colors:Complementary]
+BackgroundAlternate=22,23,27
+BackgroundNormal=14,15,18
+ForegroundNormal=243,244,246
+ForegroundInactive=156,163,175
+DecorationFocus=245,245,245
+DecorationHover=209,213,219
+
+[Colors:Tooltip]
+BackgroundAlternate=28,30,35
+BackgroundNormal=20,22,26
 ForegroundNormal=243,244,246
 ForegroundInactive=156,163,175
 DecorationFocus=245,245,245
@@ -504,6 +541,22 @@ inactiveBackground=14,15,18
 inactiveForeground=156,163,175
 KMONO
 
+cat > /usr/share/qt6ct/colors/choros-mono.conf <<'QT6COL'
+[ColorScheme]
+active_colors=#fff3f4f6, #ff1c1e23, #ff2a2d35, #ff22242a, #ff0e0f12, #ff18191d, #fff3f4f6, #ffffffff, #fff3f4f6, #ff0e0f12, #ff121316, #ff000000, #ffe5e7eb, #ff0f1115, #ffe5e7eb, #ffd1d5db, #ff16171b, #ff000000, #ff14161a, #fff3f4f6, #80f3f4f6
+disabled_colors=#ff737882, #ff1c1e23, #ff2a2d35, #ff22242a, #ff0e0f12, #ff18191d, #ff737882, #ffffffff, #ff737882, #ff0e0f12, #ff121316, #ff000000, #ff2a2d35, #ff737882, #ff9ca3af, #ff9ca3af, #ff16171b, #ff000000, #ff14161a, #ff9ca3af, #809ca3af
+inactive_colors=#ff9ca3af, #ff1c1e23, #ff2a2d35, #ff22242a, #ff0e0f12, #ff18191d, #ff9ca3af, #ffffffff, #ff9ca3af, #ff0e0f12, #ff121316, #ff000000, #ff2a2d35, #fff3f4f6, #ffe5e7eb, #ffd1d5db, #ff16171b, #ff000000, #ff14161a, #fff3f4f6, #809ca3af
+QT6COL
+
+cat > /etc/skel/.config/qt6ct/qt6ct.conf <<'QT6CONF'
+[Appearance]
+color_scheme_path=/usr/share/qt6ct/colors/choros-mono.conf
+custom_palette=true
+icon_theme=Adwaita
+standard_dialogs=default
+style=Fusion
+QT6CONF
+
 cat > /etc/skel/.config/gtk-3.0/gtk.css <<'GTKCSS'
 @define-color accent_bg_color #e5e7eb;
 @define-color accent_fg_color #0f1115;
@@ -527,7 +580,11 @@ KDE
 
 cat > /etc/skel/.config/kglobalshortcutsrc <<'KSHORT'
 [kwin]
+Overview=none,Meta+W,Toggle Overview
 Window Close=Alt+F4\tMeta+Q,Alt+F4,Close Window
+
+[plasmashell]
+manage activities=none,Meta+Q,Show Activity Switcher
 
 [services][Alacritty.desktop]
 _launch=Meta+`\tMeta+Return
@@ -539,11 +596,30 @@ _launch=Meta+W
 _launch=Meta+E
 KSHORT
 
-# 6. Configure default dark wallpaper, Alacritty & shortcuts for Xfce
-mkdir -p /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml
+# 6. Configure default dark monochrome theme, polkit agent, wallpaper, Alacritty & shortcuts for Xfce
+mkdir -p /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml /etc/skel/.config/autostart
 cat > /etc/skel/.config/xfce4/helpers.rc <<'XFCEH'
 TerminalEmulator=alacritty
 XFCEH
+
+cat > /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml <<'XFCEX'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xsettings" version="1.0">
+  <property name="Net" type="empty">
+    <property name="ThemeName" type="string" value="Adwaita-dark"/>
+    <property name="IconThemeName" type="string" value="Adwaita"/>
+  </property>
+</channel>
+XFCEX
+
+cat > /etc/skel/.config/autostart/choros-xfce-polkit.desktop <<'XFCEP'
+[Desktop Entry]
+Type=Application
+Name=ChorOS Polkit Agent (Xfce)
+Exec=/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
+XFCEP
 
 cat > /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml <<'XFCEK'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -592,6 +668,11 @@ if pacman -Qq noctalia-greeter &>/dev/null && command -v noctalia-greeter-sessio
   usermod -aG video greeter 2>/dev/null || true
   if [ -x /usr/share/noctalia-greeter/setup_greeter_system.sh ]; then
     /usr/share/noctalia-greeter/setup_greeter_system.sh || true
+  fi
+
+  # Optional gnome-keyring PAM auto-unlock on greetd login (silently skipped if not installed)
+  if [ -f /etc/pam.d/greetd ] && ! grep -q 'pam_gnome_keyring.so' /etc/pam.d/greetd; then
+    printf '\n-auth      optional     pam_gnome_keyring.so\n-session   optional     pam_gnome_keyring.so auto_start\n' >> /etc/pam.d/greetd
   fi
 
   # Apply M3 Monochrome (dark) palette + ChorOS Dark 2K wallpaper to Noctalia Greeter
