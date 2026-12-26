@@ -173,6 +173,7 @@ def apply_wallpaper(de: str, path: Path, dry_run: bool) -> bool:
         return True
     p = str(path)
     if de == "hyprland":
+        run_sync(["pkill", "-f", "choros-apply-hypr-wallpaper"])
         ok = False
         if cmd_exists("noctalia"):
             ok = run_sync(["noctalia", "msg", "wallpaper-set", p])
@@ -183,6 +184,7 @@ def apply_wallpaper(de: str, path: Path, dry_run: bool) -> bool:
             ok = True
         return ok
     if de == "kde":
+        run_sync(["pkill", "-f", "choros-apply-kde-wallpaper"])
         return cmd_exists("plasma-apply-wallpaperimage") and run_sync(["plasma-apply-wallpaperimage", p])
     if de == "gnome" and cmd_exists("gsettings"):
         uri = f"file://{p}"
@@ -270,13 +272,18 @@ def apply_bar_and_dock(de: str, st: dict, dry_run: bool) -> bool:
         run_sync(["gsettings", "set", "org.gnome.desktop.interface", "show-battery-percentage", bval])
         return True
     if de == "xfce" and cmd_exists("xfconf-query"):
-        p_pos = "p=6;x=0;y=0" if st["bar_pos"] == "top" else "p=8;x=0;y=0"
+        # Verified from Arch xfce4-panel default.xml: p=6 is Top, p=10 is Bottom
+        p_pos = "p=6;x=0;y=0" if st["bar_pos"] == "top" else "p=10;x=0;y=0"
         run_sync(["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/position", "-n", "-t", "string", "-s", p_pos])
         run_sync(["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/size", "-n", "-t", "uint", "-s", str(int(st["panel_size"]))])
         run_sync(["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/leave-opacity", "-n", "-t", "uint", "-s", "100" if st["bar_style"] == "strip" else "82"])
         # Real Xfce bottom dock (panel-2): 0=always, 1=intelligent autohide, 2=always hide
         dock_beh = {"always": "0", "empty": "1", "none": "2"}.get(st.get("xfce_dock", "empty"), "1")
         run_sync(["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-2/autohide-behavior", "-n", "-t", "uint", "-s", dock_beh])
+        if st["bar_pos"] == "bottom" and dock_beh != "2":
+            run_sync(["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-2/position", "-n", "-t", "string", "-s", "p=6;x=0;y=0"])
+        else:
+            run_sync(["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-2/position", "-n", "-t", "string", "-s", "p=10;x=0;y=0"])
         return True
     return False
 
@@ -1226,6 +1233,18 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
             "blur": "glass",
             "alac_op": 0.75,
         }
+        self._desktop_visited = False
+
+        # Load previously saved widget layout if present (so Win+. preserves user's dragged setup)
+        if self.has_widgets_step and not self.dry_run and WIDGETS_CFG.exists():
+            try:
+                saved = json.loads(WIDGETS_CFG.read_text(errors="ignore"))
+                if isinstance(saved, dict):
+                    for k in ("w_clock", "w_cal", "w_vinyl", "w_wave", "w_stats", "clock_x", "clock_y", "clock_scale", "clock_skew", "vinyl_x", "vinyl_y"):
+                        if k in saved:
+                            self.state[k] = saved[k]
+            except Exception:
+                pass
 
         self.set_title(self.t("app_title"))
         self.set_default_size(1280, 760)
@@ -1424,9 +1443,14 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
     def go_step(self, idx: int, animate: bool = True) -> None:
         last_idx = len(self.step_ids) - 1
         idx = max(0, min(last_idx, idx))
+        prev_id = self.step_ids[self.step] if 0 <= self.step < len(self.step_ids) else ""
+        if prev_id == "desktop" and self.has_widgets_step:
+            apply_desktop_customizer(self.de, self.state, self.dry_run)
         self._clear_timers()
         self.step = idx
         page_id = self.step_ids[idx]
+        if page_id == "desktop":
+            self._desktop_visited = True
         self.stack.set_visible_child_name(page_id)
         if hasattr(self, "widgets_canvas"):
             self.widgets_canvas.set_animating(page_id == "desktop")
@@ -1466,6 +1490,8 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
         self._clear_timers()
         if hasattr(self, "widgets_canvas"):
             self.widgets_canvas.set_animating(False)
+        if self.has_widgets_step and self._desktop_visited:
+            apply_desktop_customizer(self.de, self.state, self.dry_run)
         if not self.dry_run:
             STATE_DIR.mkdir(parents=True, exist_ok=True)
             chk = getattr(self, "chk_show_next", None)
@@ -1957,6 +1983,12 @@ def main():
     if args.autostart and not dry_run:
         if os.environ.get("USER") == "liveuser" or DONE_FLAG.exists():
             return 0
+        # Brief grace wait so first-login wallpaper scripts finish cleanly before onboarding opens
+        import time
+        for _ in range(8):
+            if not (run_sync(["pgrep", "-f", "choros-apply-kde-wallpaper"]) or run_sync(["pgrep", "-f", "choros-apply-hypr-wallpaper"])):
+                break
+            time.sleep(0.5)
 
     de = detect_de(args.de)
     lang = args.lang or detect_lang()

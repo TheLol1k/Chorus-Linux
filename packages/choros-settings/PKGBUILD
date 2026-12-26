@@ -1,5 +1,5 @@
 pkgname=choros-settings
-pkgver=1.2.6
+pkgver=1.2.7
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) post-install defaults, DE theming, default browser and CachyOS CPU repo optimizer"
 arch=('any')
@@ -626,6 +626,9 @@ _launch=Meta+E
 
 [services][choros-welcome.desktop]
 _launch=Meta+F1
+
+[services][org.kde.plasma.emojier.desktop]
+_launch=none,Meta+.,Emoji Selector
 
 [services][choros-customizer.desktop]
 _launch=Meta+.
