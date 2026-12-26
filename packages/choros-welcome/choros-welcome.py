@@ -242,19 +242,6 @@ def apply_bar_and_dock(de: str, st: dict, dry_run: bool) -> bool:
         }
         for k, v in presets.get(style, presets["strip"]):
             run_sync(["noctalia", "msg", "config-set", f"bar.default.{k}", v])
-        dock_mode = st["dock_mode"]
-        run_sync(["noctalia", "msg", "config-set", "dock.position", st["dock_pos"]])
-        if dock_mode == "none":
-            run_sync(["noctalia", "msg", "config-set", "dock.enabled", "false"])
-            run_sync(["noctalia", "msg", "dock-hide"])
-        elif dock_mode == "empty":
-            run_sync(["noctalia", "msg", "config-set", "dock.enabled", "true"])
-            run_sync(["noctalia", "msg", "config-set", "dock.smart_auto_hide", "true"])
-            run_sync(["noctalia", "msg", "dock-show"])
-        else:
-            run_sync(["noctalia", "msg", "config-set", "dock.enabled", "true"])
-            run_sync(["noctalia", "msg", "config-set", "dock.smart_auto_hide", "false"])
-            run_sync(["noctalia", "msg", "dock-show"])
         return True
     if de == "kde" and cmd_exists("gdbus"):
         loc = st["bar_pos"]
@@ -637,9 +624,6 @@ class InteractiveDesktopCanvas(Gtk.DrawingArea):
     def _draw_bar(self, cr, w, h, st, ar, ag, ab):
         pos = st["bar_pos"]
         style = st["bar_style"]
-        dock_pos = st["dock_pos"]
-        dock_mode = st["dock_mode"]
-        de = st["de"]
 
         bar_t = 16
         pad_l, pad_r, pad_t, pad_b = 14, 14, 14, 14
@@ -686,12 +670,6 @@ class InteractiveDesktopCanvas(Gtk.DrawingArea):
                 for frac in (0.06, 0.22, 0.46, 0.74, 0.88):
                     self._rrect(cr, ix, h * frac, bar_t - 3, 22, 3); cr.fill()
 
-        if de == "hyprland" and dock_mode != "none":
-            if dock_pos == "bottom": pad_b = max(pad_b, 32)
-            elif dock_pos == "top": pad_t = max(pad_t, 32)
-            elif dock_pos == "left": pad_l = max(pad_l, 32)
-            else: pad_r = max(pad_r, 32)
-
         gap = max(6, int(st["gaps"] * 0.6))
         rnd = min(14, int(st["rounding"] * 0.7))
         avail_w, avail_h = w - pad_l - pad_r, h - pad_t - pad_b
@@ -707,25 +685,6 @@ class InteractiveDesktopCanvas(Gtk.DrawingArea):
             cr.set_source_rgba(1, 1, 1, 0.22)
             for li, lw in enumerate((0.50, 0.72, 0.36)):
                 cr.rectangle(wx + 12, wy + 14 + li * 9, (win_w - 24) * lw, 2.5); cr.fill()
-
-        if de == "hyprland" and dock_mode != "none":
-            cr.set_source_rgba(ar, ag, ab, 0.94 if dock_mode == "always" else 0.64)
-            sz, sp, cnt = 16, 6, 5
-            tot = cnt * sz + (cnt - 1) * sp
-            if dock_pos in ("bottom", "top"):
-                sx = (w - tot) / 2.0
-                sy = (h - sz - 6) if dock_pos == "bottom" else 6
-                if dock_pos == pos:
-                    sy = (h - sz - bar_t - 6) if dock_pos == "bottom" else (bar_t + 6)
-                for i in range(cnt):
-                    self._rrect(cr, sx + i * (sz + sp), sy, sz, sz, 3); cr.fill()
-            else:
-                sy = (h - tot) / 2.0
-                sx = 6 if dock_pos == "left" else (w - sz - 6)
-                if dock_pos == pos:
-                    sx = (bar_t + 6) if dock_pos == "left" else (w - sz - bar_t - 6)
-                for i in range(cnt):
-                    self._rrect(cr, sx, sy + i * (sz + sp), sz, sz, 3); cr.fill()
 
     def _draw_widgets(self, cr, w, h, st, ar, ag, ab):
         import cairo
@@ -866,9 +825,8 @@ I18N = {
         "col_mono": "монохром",
         "col_two": "два цвета",
         "col_full": "как есть",
-        "bar_title": "Панель и док",
+        "bar_title": "Настройка панели",
         "the_bar": "Панель",
-        "the_dock": "Док для любимых приложений",
         "pos_bottom": "снизу",
         "pos_top": "сверху",
         "pos_left": "слева",
@@ -934,9 +892,8 @@ I18N = {
         "col_mono": "monochrome",
         "col_two": "two colors",
         "col_full": "as it is",
-        "bar_title": "Bar and dock",
-        "the_bar": "The bar",
-        "the_dock": "The dock, for your favorite apps",
+        "bar_title": "The bar",
+        "the_bar": "Panel layout",
         "pos_bottom": "bottom",
         "pos_top": "top",
         "pos_left": "left",
@@ -1679,12 +1636,6 @@ class ChorosSaltatorV5Window(Adw.ApplicationWindow):
             right.append(self._make_toggle_group("bar_pos", pos_opts, self._on_bar_change))
             st_opts = [("strip", self.t("st_strip")), ("islands", self.t("st_islands")), ("pills", self.t("st_pills")), ("chips", self.t("st_chips"))] if self.de == "hyprland" else [("strip", self.t("st_strip")), ("pills", self.t("st_pills"))]
             right.append(self._make_toggle_group("bar_style", st_opts, self._on_bar_change))
-
-        if self.de == "hyprland":
-            ld = Gtk.Label(label=self.t("the_dock")); ld.add_css_class("lbl-sec"); ld.set_xalign(0); ld.set_margin_top(6)
-            right.append(ld)
-            right.append(self._make_toggle_group("dock_pos", [("bottom", self.t("pos_bottom")), ("top", self.t("pos_top")), ("left", self.t("pos_left")), ("right", self.t("pos_right"))], self._on_bar_change))
-            right.append(self._make_toggle_group("dock_mode", [("empty", self.t("dock_empty")), ("always", self.t("dock_always")), ("none", self.t("dock_none"))], self._on_bar_change))
 
         if self.de in ("kde", "xfce"):
             ls = Gtk.Label(label=self.t("panel_height")); ls.add_css_class("lbl-sec"); ls.set_xalign(0); ls.set_margin_top(6)

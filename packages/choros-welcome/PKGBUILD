@@ -1,5 +1,5 @@
 pkgname=choros-welcome
-pkgver=5.1.1
+pkgver=5.1.2
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) fullscreen First Start Guide, Desktop Customizer & Wayland Widgets"
 arch=('any')
