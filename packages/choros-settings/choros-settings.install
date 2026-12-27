@@ -42,6 +42,16 @@ SYNC
   fi
 }
 
+_apply_nvidia_webkit_fix() {
+  if grep -qi '0x10de' /sys/bus/pci/devices/*/vendor 2>/dev/null || pacman -Qq 2>/dev/null | grep -q '^nvidia-'; then
+    mkdir -p /etc/environment.d
+    printf 'WEBKIT_DISABLE_DMABUF_RENDERER=1\n' > /etc/environment.d/60-choros-nvidia.conf
+    grep -q '^WEBKIT_DISABLE_DMABUF_RENDERER=' /etc/environment 2>/dev/null || \
+      echo "WEBKIT_DISABLE_DMABUF_RENDERER=1" >> /etc/environment
+  fi
+}
+
 post_upgrade() {
   _apply_noctalia_greeter_monochrome
+  _apply_nvidia_webkit_fix
 }

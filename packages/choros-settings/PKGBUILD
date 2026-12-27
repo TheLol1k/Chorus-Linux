@@ -1,5 +1,5 @@
 pkgname=choros-settings
-pkgver=1.2.7
+pkgver=1.2.8
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) post-install defaults, DE theming, default browser and CachyOS CPU repo optimizer"
 arch=('any')
@@ -428,6 +428,14 @@ grep -q '^BROWSER=' /etc/environment 2>/dev/null && \
 grep -q '^TERMINAL=' /etc/environment 2>/dev/null && \
   sed -i "s|^TERMINAL=.*|TERMINAL=alacritty|" /etc/environment || \
   echo "TERMINAL=alacritty" >> /etc/environment
+
+# Fix WebKitGTK (Telegram Mini Apps, Tauri, WebViews) white/glitching window on NVIDIA + Wayland
+if grep -qi '0x10de' /sys/bus/pci/devices/*/vendor 2>/dev/null || pacman -Qq 2>/dev/null | grep -q '^nvidia-'; then
+  mkdir -p /etc/environment.d
+  printf 'WEBKIT_DISABLE_DMABUF_RENDERER=1\n' > /etc/environment.d/60-choros-nvidia.conf
+  grep -q '^WEBKIT_DISABLE_DMABUF_RENDERER=' /etc/environment 2>/dev/null || \
+    echo "WEBKIT_DISABLE_DMABUF_RENDERER=1" >> /etc/environment
+fi
 
 # 4. Configure default dark theme, Alacritty & ChorOS Dark wallpaper for GNOME
 if command -v gsettings &>/dev/null || [ -d /usr/share/glib-2.0/schemas ]; then

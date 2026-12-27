@@ -584,7 +584,7 @@ FALLBACK_TIMEZONES = [
 
 OPTIONAL_APPS = [
     ("discord", "Discord", ["discord"], True),
-    ("telegram", "Telegram", ["telegram-desktop"], True),
+    ("telegram", "Telegram", ["telegram-desktop", "webkitgtk-6.0", "webkit2gtk-4.1"], True),
     ("steam", "Steam", ["steam", "gamemode", "lib32-gamemode", "mangohud"], True),
     ("spotify", "Spotify", ["spotify-launcher"], False),
 ]
@@ -612,6 +612,7 @@ BASE_PACKAGES = [
     "limine", "efibootmgr", "choros-branding", "choros-wallpapers",
     "choros-limine-theme", "choros-settings", "choros-welcome",
     "python-gobject", "python-cairo", "python-pillow", "gtk4", "libadwaita", "gtk4-layer-shell",
+    "webkitgtk-6.0", "webkit2gtk-4.1",
     "networkmanager", "bluez", "bluez-utils", "wireless-regdb",
     "pipewire", "pipewire-alsa", "pipewire-pulse", "pipewire-jack", "wireplumber",
     "sof-firmware", "cups", "btrfs-progs", "ntfs-3g", "exfatprogs", "dosfstools",
