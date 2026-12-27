@@ -3,9 +3,12 @@ post_upgrade() {
     [ -d "${home_dir}" ] || continue
     user_name="$(basename "${home_dir}")"
 
-    # Fix removed Hyprland 0.57 key 'dwindle.pseudotile' in existing user configs
+    # Fix removed Hyprland 0.57 key 'dwindle.pseudotile' & ensure D-Bus env export for Steam/portals
     if [ -f "${home_dir}/.config/hypr/hyprland.lua" ]; then
       sed -i '/pseudotile/d' "${home_dir}/.config/hypr/hyprland.lua" 2>/dev/null || true
+      if ! grep -q 'dbus-update-activation-environment' "${home_dir}/.config/hypr/hyprland.lua" 2>/dev/null; then
+        sed -i '/hl\.on("hyprland\.start"/a\    hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP")' "${home_dir}/.config/hypr/hyprland.lua" 2>/dev/null || true
+      fi
     fi
 
     # Install ChorOS default Noctalia bar, M3 Monochrome theme, wallpapers dir & ChorOS logo if not yet installed

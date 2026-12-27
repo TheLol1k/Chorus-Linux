@@ -541,7 +541,7 @@ DES = [
     ("kde", "KDE Plasma", "Breeze Dark + ChorOS Start Icon (Noctalia Login)",
      ["plasma-meta", "noctalia-greeter", "konsole", "kde-gtk-config", "breeze-gtk"]),
     ("hyprland", "Hyprland + Noctalia", "Wayland tiling + Noctalia Shell & Login + 10 WS",
-     ["hyprland", "noctalia", "noctalia-greeter", "choros-hyprland", "xdg-desktop-portal-hyprland", "polkit-kde-agent", "qt6ct", "brightnessctl", "swaybg", "grim", "slurp", "wl-clipboard", "wofi"]),
+     ["hyprland", "noctalia", "noctalia-greeter", "choros-hyprland", "xdg-desktop-portal-hyprland", "xdg-desktop-portal-gtk", "polkit-kde-agent", "qt6ct", "brightnessctl", "swaybg", "grim", "slurp", "wl-clipboard", "wofi"]),
     ("gnome", "GNOME", "Clean dark UI (Noctalia Login)",
      ["gnome", "gnome-tweaks", "gnome-themes-extra", "noctalia-greeter"]),
     ("xfce", "Xfce", "Ultra-fast lightweight desktop (Noctalia Login)",
@@ -550,11 +550,11 @@ DES = [
 
 GPUS = [
     ("nvidia", "NVIDIA (RTX / GTX 16xx+)", "nvidia-open-dkms · Turing & newer",
-     ["nvidia-open-dkms", "nvidia-utils", "lib32-nvidia-utils", "nvidia-settings"]),
+     ["nvidia-open-dkms", "nvidia-utils", "lib32-nvidia-utils", "nvidia-settings", "mesa", "lib32-mesa"]),
     ("nvidia-580xx", "NVIDIA Legacy (GTX 10xx / 9xx)", "nvidia-580xx-dkms · Pascal & Maxwell",
-     ["nvidia-580xx-dkms", "nvidia-580xx-utils", "lib32-nvidia-580xx-utils", "nvidia-580xx-settings"]),
+     ["nvidia-580xx-dkms", "nvidia-580xx-utils", "lib32-nvidia-580xx-utils", "nvidia-580xx-settings", "mesa", "lib32-mesa"]),
     ("nvidia-470xx", "NVIDIA Old (GTX 7xx / 6xx)", "nvidia-470xx-dkms · Kepler",
-     ["nvidia-470xx-dkms", "nvidia-470xx-utils", "lib32-nvidia-470xx-utils", "nvidia-470xx-settings"]),
+     ["nvidia-470xx-dkms", "nvidia-470xx-utils", "lib32-nvidia-470xx-utils", "nvidia-470xx-settings", "mesa", "lib32-mesa"]),
     ("amd", "AMD Radeon", "Mesa + Vulkan RADV + lib32",
      ["mesa", "lib32-mesa", "vulkan-radeon", "lib32-vulkan-radeon", "xf86-video-amdgpu"]),
     ("intel", "Intel / VM", "Mesa + Vulkan Intel",
@@ -585,7 +585,7 @@ FALLBACK_TIMEZONES = [
 OPTIONAL_APPS = [
     ("discord", "Discord", ["discord"], True),
     ("telegram", "Telegram", ["telegram-desktop", "webkitgtk-6.0", "webkit2gtk-4.1"], True),
-    ("steam", "Steam", ["steam", "gamemode", "lib32-gamemode", "mangohud"], True),
+    ("steam", "Steam", ["steam", "gamemode", "lib32-gamemode", "mangohud", "lib32-mangohud", "lib32-mesa", "lib32-gtk3", "lib32-libpulse", "xorg-fonts-misc"], True),
     ("spotify", "Spotify", ["spotify-launcher"], False),
 ]
 
