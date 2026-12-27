@@ -1,10 +1,10 @@
 pkgname=choros-settings
-pkgver=1.2.14
+pkgver=1.2.15
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) post-install defaults, DE theming, default browser and CachyOS CPU repo optimizer"
 arch=('any')
 license=('MIT')
-depends=('bash' 'choros-welcome' 'choros-store' 'webkitgtk-6.0' 'webkit2gtk-4.1' 'lib32-mesa' 'usb_modeswitch' 'iw' 'wireless-regdb' 'usbutils' 'ttf-roboto')
+depends=('bash' 'choros-welcome' 'webkitgtk-6.0' 'webkit2gtk-4.1' 'lib32-mesa' 'usb_modeswitch' 'iw' 'wireless-regdb' 'usbutils' 'ttf-roboto')
 install=choros-settings.install
 
 package() {
@@ -268,6 +268,37 @@ REPO="TheLol1k/Chorus-Linux"
 LOCAL_VER="v1.0.0"
 [ -f /etc/choros/version ] && LOCAL_VER="$(tr -d '[:space:]' < /etc/choros/version)"
 
+# One-time friendly offer to install optional ChorOS Store (Apps Market from AUR/Pacman) for existing users
+STORE_FLAG="${HOME}/.config/choros/.store-prompted"
+if [ "$(id -un)" != "liveuser" ] && ! pacman -Qq choros-store >/dev/null 2>&1 && [ ! -f "${STORE_FLAG}" ]; then
+  mkdir -p "${HOME}/.config/choros"
+  touch "${STORE_FLAG}"
+  if command -v notify-send >/dev/null 2>&1; then
+    if [[ "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" == ru* ]]; then
+      ST_ACT="$(notify-send \
+        --app-name="ChorOS" \
+        --icon="choros-logo" \
+        --urgency=normal \
+        --action="install=Установить ChorOS Store" \
+        --action="skip=Не нужно" \
+        "Установить ChorOS Store?" \
+        "Маркет приложений из AUR/Pacman — установка Discord, Telegram, Steam, Happ и других программ в 1 клик." 2>/dev/null || true)"
+    else
+      ST_ACT="$(notify-send \
+        --app-name="ChorOS" \
+        --icon="choros-logo" \
+        --urgency=normal \
+        --action="install=Install ChorOS Store" \
+        --action="skip=No thanks" \
+        "Install ChorOS Store?" \
+        "Apps Market from AUR/Pacman — one-click installs for Discord, Telegram, Steam, Happ and more." 2>/dev/null || true)"
+    fi
+    if [ "${ST_ACT}" = "install" ]; then
+      alacritty -e bash -c 'sudo pacman -S --needed choros-store && echo "" && echo "✓ ChorOS Store установлен! / ChorOS Store installed!"; echo ""; read -r -p "Enter..." _' >/dev/null 2>&1 &
+    fi
+  fi
+fi
+
 JSON="$(curl -fsSL --max-time 10 -H "Accept: application/vnd.github+json" \
   "https://api.github.com/repos/${REPO}/releases/latest" 2>/dev/null || true)"
 [ -n "${JSON}" ] || exit 0
@@ -374,6 +405,21 @@ if ! sudo pacman -Syyu; then
   echo ""
   echo "✗ Ошибка при обновлении через pacman (см. текст выше)."
   exit 1
+fi
+
+# Offer optional ChorOS Store (Apps Market from AUR/Pacman) if not installed yet
+if ! pacman -Qq choros-store >/dev/null 2>&1; then
+  echo ""
+  if [[ "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" == ru* ]]; then
+    read -r -p "Установить ChorOS Store (маркет приложений из AUR/Pacman)? [Y/n]: " store_ans || true
+  else
+    read -r -p "Install ChorOS Store (Apps Market from AUR/Pacman)? [Y/n]: " store_ans || true
+  fi
+  if [[ -z "${store_ans:-}" || "${store_ans:-}" =~ ^[YyДд]$ ]]; then
+    sudo pacman -S --needed choros-store || echo "⚠ Не удалось установить ChorOS Store."
+  fi
+  mkdir -p "${HOME}/.config/choros"
+  touch "${HOME}/.config/choros/.store-prompted" 2>/dev/null || true
 fi
 
 if command -v yay >/dev/null 2>&1; then

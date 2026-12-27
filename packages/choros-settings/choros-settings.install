@@ -64,4 +64,11 @@ post_upgrade() {
   if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet NetworkManager 2>/dev/null; then
     systemctl reload-or-restart NetworkManager 2>/dev/null || true
   fi
+  if ! pacman -Qq choros-store >/dev/null 2>&1; then
+    echo ""
+    echo "==> [ChorOS] Доступен ChorOS Store (маркет приложений из AUR/Pacman)!"
+    echo "==> [ChorOS] ChorOS Store (Apps Market from AUR/Pacman) is now available!"
+    echo "    Установить / Install: sudo pacman -S choros-store  (или через «Обновить ChorOS»)"
+    echo ""
+  fi
 }

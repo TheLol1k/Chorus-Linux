@@ -591,6 +591,7 @@ OPTIONAL_APPS = [
 ]
 
 AI_AND_TOOLS = [
+    ("choros-store", "ChorOS Store", "Маркет приложений из AUR/Pacman", ["choros-store"], True),
     ("opencode", "OpenCode", "Бесплатный ИИ-агент для вашей системы", ["opencode-desktop"], False),
     ("chatgpt", "ChatGPT", "ИИ-агент от OpenAI Codex + ChatGPT", ["chatgpt-desktop"], False),
     ("claude", "Claude", "ИИ-агент для компьютера от Anthropic\n+ чат с Claude", ["claude-desktop"], False),
@@ -611,7 +612,7 @@ BASE_PACKAGES = [
     "amd-ucode", "intel-ucode", "archlinux-keyring", "cachyos-keyring", "cachyos-mirrorlist",
     "cachyos-v3-mirrorlist", "cachyos-settings", "ananicy-cpp", "yay",
     "limine", "efibootmgr", "choros-branding", "choros-wallpapers",
-    "choros-limine-theme", "choros-settings", "choros-welcome", "choros-store",
+    "choros-limine-theme", "choros-settings", "choros-welcome",
     "python-gobject", "python-cairo", "python-pillow", "gtk4", "libadwaita", "gtk4-layer-shell",
     "webkitgtk-6.0", "webkit2gtk-4.1",
     "networkmanager", "bluez", "bluez-utils", "wireless-regdb", "iw", "usb_modeswitch", "usbutils",
@@ -2003,6 +2004,8 @@ class ChorosInstaller(QMainWindow):
         self.lbl_inst_h.setText(t["inst_h"])
         self.lbl_inst_s.setText(t["inst_s"])
 
+        if hasattr(self, "extra_btns"):
+            self.refresh_apps()
         self.update_nav()
 
     def try_jump(self, idx):
@@ -2681,7 +2684,10 @@ class ChorosInstaller(QMainWindow):
         for k, name, desc, _, _ in AI_AND_TOOLS:
             sel = self.cfg["extra_tools"][k]
             btn = self.extra_btns[k]
-            btn.setText(f"✓ {name}\n{desc}" if sel else f"+ {name}\n{desc}")
+            show_desc = desc
+            if k == "choros-store" and self.cfg.get("lang", "ru") != "ru":
+                show_desc = "Apps Market from AUR/Pacman"
+            btn.setText(f"✓ {name}\n{show_desc}" if sel else f"+ {name}\n{show_desc}")
             btn.setProperty("selected", sel)
             btn.style().unpolish(btn); btn.style().polish(btn)
             if k == "antigravity" and self.antigravity_pill is not None:
