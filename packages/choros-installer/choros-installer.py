@@ -613,7 +613,7 @@ BASE_PACKAGES = [
     "choros-limine-theme", "choros-settings", "choros-welcome",
     "python-gobject", "python-cairo", "python-pillow", "gtk4", "libadwaita", "gtk4-layer-shell",
     "webkitgtk-6.0", "webkit2gtk-4.1",
-    "networkmanager", "bluez", "bluez-utils", "wireless-regdb",
+    "networkmanager", "bluez", "bluez-utils", "wireless-regdb", "iw", "usb_modeswitch", "usbutils",
     "pipewire", "pipewire-alsa", "pipewire-pulse", "pipewire-jack", "wireplumber",
     "sof-firmware", "cups", "btrfs-progs", "ntfs-3g", "exfatprogs", "dosfstools",
     "os-prober", "gvfs", "udisks2", "psmisc", "pciutils", "xorg-xrandr",

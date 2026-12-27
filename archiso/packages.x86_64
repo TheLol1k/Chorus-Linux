@@ -57,6 +57,10 @@ webkit2gtk-4.1
 
 # === Audio, Network & Filesystems ===
 networkmanager
+wireless-regdb
+iw
+usb_modeswitch
+usbutils
 bluez
 bluez-utils
 pipewire

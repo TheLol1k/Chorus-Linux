@@ -1,14 +1,33 @@
 pkgname=choros-settings
-pkgver=1.2.11
+pkgver=1.2.12
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) post-install defaults, DE theming, default browser and CachyOS CPU repo optimizer"
 arch=('any')
 license=('MIT')
-depends=('bash' 'choros-welcome' 'webkitgtk-6.0' 'webkit2gtk-4.1' 'lib32-mesa')
+depends=('bash' 'choros-welcome' 'webkitgtk-6.0' 'webkit2gtk-4.1' 'lib32-mesa' 'usb_modeswitch' 'iw' 'wireless-regdb' 'usbutils')
 install=choros-settings.install
 
 package() {
-  install -dm755 "${pkgdir}/usr/local/bin" "${pkgdir}/etc/choros" "${pkgdir}/etc/skel/.config/alacritty" "${pkgdir}/etc/skel/.config/autostart" "${pkgdir}/usr/share/applications" "${pkgdir}/etc/xdg/autostart" "${pkgdir}/usr/share/libalpm/hooks"
+  install -dm755 "${pkgdir}/usr/local/bin" "${pkgdir}/etc/choros" "${pkgdir}/etc/skel/.config/alacritty" "${pkgdir}/etc/skel/.config/autostart" "${pkgdir}/usr/share/applications" "${pkgdir}/etc/xdg/autostart" "${pkgdir}/usr/share/libalpm/hooks" "${pkgdir}/etc/NetworkManager/conf.d" "${pkgdir}/etc/modprobe.d"
+
+  # Wi-Fi stability: disable aggressive powersaving & random MAC scan (fixes slow/dropping Wi-Fi & USB dongles)
+  cat > "${pkgdir}/etc/NetworkManager/conf.d/20-choros-wifi.conf" <<'NMWIFI'
+[connection]
+wifi.powersave = 2
+
+[device]
+wifi.scan-rand-mac-address = no
+NMWIFI
+
+  # Kernel driver tuning for Realtek (rtw88/rtw89) & Intel (iwlwifi/iwlmvm) Wi-Fi adapters
+  cat > "${pkgdir}/etc/modprobe.d/choros-wifi.conf" <<'MODWIFI'
+options rtw88_core disable_lps_deep=y
+options rtw88_pci disable_aspm=y
+options rtw89_core disable_ps_mode=y
+options rtw89_pci disable_aspm_l1=y disable_aspm_l1ss=y
+options iwlwifi power_save=0
+options iwlmvm power_scheme=1
+MODWIFI
 
   # Pacman hook: ensure Xfce 4.20 default fallback backdrop (xfce-x.svg) ALWAYS points to ChorOS Dark 2K
   cat > "${pkgdir}/usr/share/libalpm/hooks/choros-xfce-wallpaper.hook" <<'XFCEHOOK'
