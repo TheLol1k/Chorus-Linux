@@ -1,10 +1,10 @@
 pkgname=choros-settings
-pkgver=1.2.10
+pkgver=1.2.11
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) post-install defaults, DE theming, default browser and CachyOS CPU repo optimizer"
 arch=('any')
 license=('MIT')
-depends=('bash' 'webkitgtk-6.0' 'webkit2gtk-4.1' 'lib32-mesa')
+depends=('bash' 'choros-welcome' 'webkitgtk-6.0' 'webkit2gtk-4.1' 'lib32-mesa')
 install=choros-settings.install
 
 package() {
@@ -252,12 +252,20 @@ UPD
   # Safe in-place OTA system updater (updates Arch + CachyOS + ChorOS packages without wiping data)
   cat > "${pkgdir}/usr/local/bin/choros-update" <<'CUPD'
 #!/usr/bin/env bash
-set -euo pipefail
+set -uo pipefail
 
 PAUSE=false
 for arg in "$@"; do
   [ "${arg}" = "--pause" ] && PAUSE=true
 done
+
+finish() {
+  if [ "${PAUSE}" = true ]; then
+    echo ""
+    read -r -p "Нажмите Enter, чтобы закрыть окно..." _ || true
+  fi
+}
+trap finish EXIT
 
 echo "=================================================="
 echo "  ChorOS (Chorus Linux) — Обновление системы"
@@ -265,21 +273,24 @@ echo "=================================================="
 echo "Личные файлы и настройки не затрагиваются."
 echo ""
 
-sudo pacman -Syu
+# Force-refresh databases (-Syyu) so GitHub Releases [choros] repo is never served stale
+if ! sudo pacman -Syyu; then
+  echo ""
+  echo "✗ Ошибка при обновлении через pacman (см. текст выше)."
+  exit 1
+fi
 
 if command -v yay >/dev/null 2>&1; then
   echo ""
-  read -r -p "Обновить также AUR-пакеты через yay? [y/N]: " ans
-  if [[ "${ans}" =~ ^[YyДд]$ ]]; then
-    yay -Sua
+  read -r -p "Обновить также AUR-пакеты через yay? [y/N]: " ans || true
+  if [[ "${ans:-}" =~ ^[YyДд]$ ]]; then
+    yay -Sua || echo "⚠ Обновление AUR завершилось с предупреждением."
   fi
 fi
 
 echo ""
 echo "✓ Обновление ChorOS завершено!"
-if [ "${PAUSE}" = true ]; then
-  read -r -p "Нажмите Enter, чтобы закрыть окно..."
-fi
+echo "Установленная версия: $(cat /etc/choros/version 2>/dev/null || echo unknown)"
 CUPD
   chmod +x "${pkgdir}/usr/local/bin/choros-update"
 

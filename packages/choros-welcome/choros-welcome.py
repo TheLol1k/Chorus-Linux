@@ -1981,7 +1981,7 @@ def main():
     dry_run = args.dry_run or is_dev_script
 
     if args.autostart and not dry_run:
-        if os.environ.get("USER") == "liveuser" or DONE_FLAG.exists():
+        if os.environ.get("USER") == "liveuser" or Path("/run/archiso").exists() or DONE_FLAG.exists():
             return 0
         # Brief grace wait so first-login wallpaper scripts finish cleanly before onboarding opens
         import time
