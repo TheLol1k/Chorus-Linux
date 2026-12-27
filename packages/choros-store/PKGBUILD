@@ -1,0 +1,31 @@
+pkgname=choros-store
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="ChorOS Store — native GTK4 graphical app store for Pacman & AUR (yay)"
+arch=('any')
+license=('MIT')
+depends=('python' 'python-gobject' 'gtk4' 'libadwaita' 'yay')
+
+package() {
+  install -Dm755 "${startdir}/choros-store.py" "${pkgdir}/usr/bin/choros-store"
+  install -Dm755 "${startdir}/choros-askpass.py" "${pkgdir}/usr/lib/choros-store/choros-askpass"
+
+  install -dm755 "${pkgdir}/usr/share/choros/store/icons"
+  cp -a "${startdir}/icons/." "${pkgdir}/usr/share/choros/store/icons/"
+
+  install -dm755 "${pkgdir}/usr/share/applications"
+  cat > "${pkgdir}/usr/share/applications/choros-store.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=ChorOS Store
+GenericName=App Store (Pacman & AUR)
+GenericName[ru]=Магазин приложений (Pacman и AUR)
+Comment=Install apps from official Arch/CachyOS repos and AUR without terminal
+Comment[ru]=Установка приложений из репозиториев и AUR в один клик
+Exec=/usr/bin/choros-store
+Icon=choros-logo
+Terminal=false
+Categories=System;PackageManager;
+Keywords=store;apps;yay;aur;pacman;install;магазин;приложения;
+DESKTOP
+}

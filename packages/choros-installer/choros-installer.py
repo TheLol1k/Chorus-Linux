@@ -611,7 +611,7 @@ BASE_PACKAGES = [
     "amd-ucode", "intel-ucode", "archlinux-keyring", "cachyos-keyring", "cachyos-mirrorlist",
     "cachyos-v3-mirrorlist", "cachyos-settings", "ananicy-cpp", "yay",
     "limine", "efibootmgr", "choros-branding", "choros-wallpapers",
-    "choros-limine-theme", "choros-settings", "choros-welcome",
+    "choros-limine-theme", "choros-settings", "choros-welcome", "choros-store",
     "python-gobject", "python-cairo", "python-pillow", "gtk4", "libadwaita", "gtk4-layer-shell",
     "webkitgtk-6.0", "webkit2gtk-4.1",
     "networkmanager", "bluez", "bluez-utils", "wireless-regdb", "iw", "usb_modeswitch", "usbutils",

@@ -21,6 +21,7 @@ CORE_PKGS=(
   choros-hyprland
   choros-settings
   choros-welcome
+  choros-store
   choros-installer
 )
 
