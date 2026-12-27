@@ -214,6 +214,17 @@ FEATURED_APPS = [
         "desktop": "spotify-launcher.desktop",
     },
     {
+        "pkg": "yandex-music",
+        "name": "Yandex Music",
+        "icon": "yandexmusic",
+        "tint": "tint-amber",
+        "repo": "AUR",
+        "cat": "social",
+        "desc_ru": "Официальное десктопное приложение Яндекс Музыки с Моей волной",
+        "desc_en": "Official Yandex Music desktop client for Linux",
+        "desktop": "yandexmusic.desktop",
+    },
+    {
         "pkg": "prismlauncher",
         "name": "Prism Launcher",
         "icon": "prismlauncher",
