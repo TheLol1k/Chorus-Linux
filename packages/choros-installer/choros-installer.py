@@ -11,7 +11,7 @@ from PyQt6.QtGui import QPixmap, QIcon
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QDialog, QWidget, QVBoxLayout, QHBoxLayout,
     QGridLayout, QLabel, QPushButton, QStackedWidget, QFrame, QLineEdit,
-    QComboBox, QCompleter, QCheckBox, QProgressBar, QPlainTextEdit, QMessageBox, QScrollArea
+    QComboBox, QCompleter, QCheckBox, QProgressBar, QPlainTextEdit, QMessageBox, QScrollArea, QSlider
 )
 
 ASSETS_DIR = Path("/usr/share/choros/installer")
@@ -681,30 +681,297 @@ def detect_gpu():
     return ("intel", gpus[0])
 
 
+def detect_live_disk():
+    """Return parent disk (/dev/sdX) of the running Live ISO so we never offer to erase it."""
+    for mp in ("/run/archiso/bootmnt", "/run/archiso/airootfs"):
+        try:
+            src = subprocess.check_output(["findmnt", "-n", "-o", "SOURCE", mp], text=True, stderr=subprocess.DEVNULL).strip()
+            src = re.sub(r"\[.*\]$", "", src)
+            if src.startswith("/dev/"):
+                pk = subprocess.check_output(["lsblk", "-no", "pkname", src], text=True, stderr=subprocess.DEVNULL).strip()
+                if pk:
+                    return f"/dev/{pk.splitlines()[0].strip()}"
+                return src
+        except Exception:
+            pass
+    return None
+
+
 def detect_disks():
+    live_disk = detect_live_disk()
     try:
-        out = subprocess.check_output(["lsblk", "-J", "-d", "-o", "NAME,SIZE,MODEL,TYPE"], text=True, stderr=subprocess.DEVNULL)
+        out = subprocess.check_output(["lsblk", "-J", "-d", "-b", "-o", "NAME,SIZE,MODEL,TYPE"], text=True, stderr=subprocess.DEVNULL)
         disks = []
         for d in json.loads(out).get("blockdevices", []):
             if d.get("type") == "disk" and not d["name"].startswith(("loop", "sr", "zram")):
+                dev = f"/dev/{d['name']}"
+                if live_disk and dev == live_disk:
+                    continue
+                size_b = int(d.get("size") or 0)
+                if size_b < 8 * 1024**3:
+                    continue
+                gb = size_b / (1024**3)
                 model = (d.get("model") or "Disk").strip()
-                disks.append((f"/dev/{d['name']}", f"/dev/{d['name']} — {d.get('size', '?')} ({model})"))
+                disks.append((dev, f"{dev} — {gb:.1f} GB ({model})"))
         return disks
     except Exception:
         return []
 
 
-def detect_partitions():
+def probe_efi_info(dev, existing_mp=None):
+    """Return (free_mb, has_windows_efi) for a FAT32 partition."""
+    free_mb = None
+    has_win = False
+    tmp_mnt = None
+    check_dir = existing_mp if (existing_mp and os.path.isdir(existing_mp)) else None
     try:
-        out = subprocess.check_output(["lsblk", "-J", "-l", "-o", "NAME,SIZE,FSTYPE,TYPE"], text=True, stderr=subprocess.DEVNULL)
+        if not check_dir and os.geteuid() == 0:
+            tmp_mnt = f"/tmp/choros-probe-{os.path.basename(dev)}"
+            os.makedirs(tmp_mnt, exist_ok=True)
+            if subprocess.run(["mount", "-o", "ro", dev, tmp_mnt], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+                check_dir = tmp_mnt
+        if check_dir:
+            st = os.statvfs(check_dir)
+            free_mb = int((st.f_bavail * st.f_frsize) / (1024 * 1024))
+            efi_dir = Path(check_dir) / "EFI"
+            if not efi_dir.exists():
+                efi_dir = Path(check_dir) / "efi"
+            if efi_dir.exists():
+                for root_d, _, files in os.walk(efi_dir):
+                    if any(f.lower() == "bootmgfw.efi" for f in files):
+                        has_win = True
+                        break
+    except Exception:
+        pass
+    finally:
+        if tmp_mnt and os.path.isdir(tmp_mnt):
+            subprocess.run(["umount", tmp_mnt], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                os.rmdir(tmp_mnt)
+            except Exception:
+                pass
+    return free_mb, has_win
+
+
+def detect_partitions_detailed():
+    live_disk = detect_live_disk()
+    try:
+        out = subprocess.check_output(
+            ["lsblk", "-J", "-l", "-b", "-o", "NAME,PKNAME,SIZE,FSTYPE,PARTTYPENAME,LABEL,MOUNTPOINT,TYPE"],
+            text=True, stderr=subprocess.DEVNULL
+        )
         parts = []
         for p in json.loads(out).get("blockdevices", []):
-            if p.get("type") == "part":
-                fs = p.get("fstype") or "unformatted"
-                parts.append((f"/dev/{p['name']}", f"/dev/{p['name']} — {p.get('size', '?')} [{fs}]"))
+            if p.get("type") != "part":
+                continue
+            pk = p.get("pkname") or ""
+            parent_dev = f"/dev/{pk}" if pk else ""
+            if live_disk and parent_dev == live_disk:
+                continue
+            dev = f"/dev/{p['name']}"
+            size_b = int(p.get("size") or 0)
+            size_gb = size_b / (1024**3)
+            fs = (p.get("fstype") or "").lower()
+            pt_name = (p.get("parttypename") or "").lower()
+            label = (p.get("label") or "").strip()
+            mp = p.get("mountpoint") or ""
+            is_efi = (fs == "vfat") and ("efi" in pt_name or size_b <= 2 * 1024**3)
+            free_mb, has_win_efi = (None, False)
+            if is_efi:
+                free_mb, has_win_efi = probe_efi_info(dev, mp)
+            is_win_ntfs = (fs == "ntfs") and (size_b >= 18 * 1024**3)
+
+            tags = []
+            if has_win_efi:
+                tags.append("Windows EFI")
+            elif is_efi:
+                tags.append("EFI")
+            if free_mb is not None:
+                tags.append(f"free {free_mb} MB")
+            if is_win_ntfs:
+                tags.append("Windows / NTFS")
+            elif fs:
+                tags.append(fs)
+            else:
+                tags.append("unformatted")
+            if label:
+                tags.append(label)
+
+            size_str = f"{size_b / (1024**2):.0f} MB" if size_b < 1024**3 else f"{size_gb:.1f} GB"
+            display = f"{dev} — {size_str} [{' · '.join(tags)}]"
+            parts.append({
+                "dev": dev,
+                "disk": parent_dev,
+                "size_b": size_b,
+                "size_gb": size_gb,
+                "fstype": fs or "unformatted",
+                "is_efi": is_efi,
+                "has_win_efi": has_win_efi,
+                "free_mb": free_mb,
+                "is_win_ntfs": is_win_ntfs,
+                "label": label,
+                "mountpoint": mp,
+                "display": display,
+            })
         return parts
     except Exception:
         return []
+
+
+def detect_partitions():
+    return [(p["dev"], p["display"]) for p in detect_partitions_detailed()]
+
+
+def detect_unallocated_spaces(min_gb=16.0):
+    """Find contiguous unallocated free regions (>= min_gb) across non-live disks."""
+    spaces = []
+    min_b = int(min_gb * (1024**3))
+    for disk, disk_label in detect_disks():
+        try:
+            out = subprocess.check_output(
+                ["parted", "-ms", disk, "unit", "B", "print", "free"],
+                text=True, stderr=subprocess.DEVNULL
+            )
+            pttype = "gpt"
+            for line in out.splitlines():
+                if line.startswith(disk + ":"):
+                    cols = line.split(":")
+                    if len(cols) >= 6:
+                        pttype = cols[5].strip().lower()
+                elif ":free;" in line:
+                    cols = line.rstrip(";").split(":")
+                    if len(cols) >= 5:
+                        start_b = int(cols[1].rstrip("B"))
+                        end_b = int(cols[2].rstrip("B"))
+                        size_b = int(cols[3].rstrip("B"))
+                        if size_b >= min_b:
+                            spaces.append({
+                                "disk": disk,
+                                "pttype": pttype,
+                                "start_b": start_b,
+                                "end_b": end_b,
+                                "size_b": size_b,
+                                "size_gb": size_b / (1024**3),
+                                "display": f"{disk} — {size_b / (1024**3):.1f} GB свободного места ({pttype.upper()})",
+                            })
+        except Exception:
+            continue
+    return spaces
+
+
+def probe_ntfs_shrinkable(part_info):
+    """Inspect NTFS partition with ntfsresize --info to determine safe shrink range."""
+    dev = part_info["dev"]
+    size_b = part_info["size_b"]
+    res = {
+        "ok": False,
+        "hibernated": False,
+        "min_win_b": size_b,
+        "max_choros_gb": 0,
+        "error": "",
+    }
+    if os.geteuid() != 0 or not shutil.which("ntfsresize"):
+        # Fallback estimate for non-root preview testing
+        max_gb = max(0, int((size_b / (1024**3)) - 25))
+        if max_gb >= 20:
+            res.update(ok=True, min_win_b=int(size_b - max_gb * (1024**3)), max_choros_gb=max_gb)
+        else:
+            res["error"] = "Недостаточно места для сжатия"
+        return res
+
+    # Temporarily unmount if mounted in Live session so ntfsresize can probe safely
+    was_mp = part_info.get("mountpoint")
+    if was_mp:
+        subprocess.run(["umount", dev], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    proc = subprocess.run(
+        ["ntfsresize", "--info", "--force", "-b", dev],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace"
+    )
+    out = proc.stdout or ""
+    low = out.lower()
+    if "hibernated" in low or "fast restart" in low or "fast startup" in low:
+        res["hibernated"] = True
+        res["error"] = "Windows в режиме быстрого запуска / гибернации"
+        return res
+    if proc.returncode != 0:
+        if "dirty" in low or "chkdsk" in low or "inconsistent" in low:
+            res["error"] = "Файловая система Windows помечена как грязная (нужен перезапуск Windows)"
+        else:
+            res["error"] = "Не удалось проанализировать раздел NTFS"
+        return res
+
+    m = re.search(r"You might resize at\s+(\d+)\s+bytes", out)
+    if not m:
+        res["error"] = "Не удалось определить минимальный размер NTFS"
+        return res
+    min_ntfs_b = int(m.group(1))
+    # Leave at least +12 GiB headroom for Windows updates/pagefile + 1 GiB for ChorOS ESP
+    safe_win_min_b = min_ntfs_b + 12 * (1024**3)
+    avail_for_choros_b = size_b - safe_win_min_b
+    max_choros_gb = int(avail_for_choros_b // (1024**3))
+    if max_choros_gb < 20:
+        res["error"] = f"Слишком мало свободного места внутри Windows (доступно ~{max(0, max_choros_gb)} ГБ, нужно минимум 20 ГБ)"
+        return res
+    res.update(ok=True, min_win_b=safe_win_min_b, max_choros_gb=max_choros_gb)
+    return res
+
+
+def get_disk_pttype(disk):
+    try:
+        out = subprocess.check_output(["blkid", "-s", "PTTYPE", "-o", "value", disk], text=True, stderr=subprocess.DEVNULL).strip().lower()
+        if out:
+            return out
+    except Exception:
+        pass
+    try:
+        out = subprocess.check_output(["parted", "-ms", disk, "print"], text=True, stderr=subprocess.DEVNULL)
+        for line in out.splitlines():
+            if line.startswith(disk + ":"):
+                cols = line.split(":")
+                if len(cols) >= 6:
+                    return cols[5].strip().lower()
+    except Exception:
+        pass
+    return "gpt"
+
+
+def get_part_number(dev):
+    base = os.path.basename(dev)
+    pfile = Path(f"/sys/class/block/{base}/partition")
+    if pfile.exists():
+        return int(pfile.read_text().strip())
+    m = re.search(r"(\d+)$", dev)
+    if m:
+        return int(m.group(1))
+    raise RuntimeError(f"Cannot determine partition number for {dev}")
+
+
+def get_part_bounds_bytes(disk, part_num):
+    """Return (start_b, end_b, size_b) of partition number `part_num` on `disk`."""
+    out = subprocess.check_output(["parted", "-ms", disk, "unit", "B", "print"], text=True, stderr=subprocess.DEVNULL)
+    for line in out.splitlines():
+        cols = line.rstrip(";").split(":")
+        if cols and cols[0].isdigit() and int(cols[0]) == part_num and len(cols) >= 4:
+            return int(cols[1].rstrip("B")), int(cols[2].rstrip("B")), int(cols[3].rstrip("B"))
+    raise RuntimeError(f"Could not read partition bounds for {disk} part {part_num}")
+
+
+def list_disk_part_devs(disk):
+    out = subprocess.check_output(["lsblk", "-nrpo", "NAME,TYPE", disk], text=True, stderr=subprocess.DEVNULL)
+    return {line.split()[0] for line in out.splitlines() if len(line.split()) >= 2 and line.split()[1] == "part"}
+
+
+def unmount_device(dev):
+    try:
+        mps = subprocess.check_output(["findmnt", "-n", "-o", "TARGET", dev], text=True, stderr=subprocess.DEVNULL).splitlines()
+        for mp in mps:
+            mp = mp.strip()
+            if mp:
+                subprocess.run(["umount", "-l", mp], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:
+        pass
+    subprocess.run(["swapoff", dev], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def check_internet():
@@ -863,6 +1130,144 @@ class InstallWorker(QThread):
         self.run_cmd(["pacman-key", "--populate", "archlinux", "cachyos"])
         self.run_cmd(["pacman", "-Syy"])
 
+    def _create_dualboot_parts_in_gap(self, disk, pttype, start_b, end_b, is_efi):
+        """Create a dedicated 1024 MiB FAT32 ChorOS Boot/EFI partition + Btrfs root inside [start_b, end_b]."""
+        mib = 1024 * 1024
+        # Align start up to 1 MiB and end down to 1 MiB (leaving 1 MiB margin at disk end for GPT backup header)
+        s_mib = (start_b + mib - 1) // mib
+        e_mib = (end_b // mib) - 1
+        esp_mib = 1024 if (e_mib - s_mib) >= 18 * 1024 else 512
+        if e_mib - s_mib < esp_mib + 12 * 1024:
+            raise RuntimeError(f"Not enough free space in selected region ({e_mib - s_mib} MiB available).")
+
+        split_mib = s_mib + esp_mib
+        before = list_disk_part_devs(disk)
+
+        if pttype == "gpt":
+            self.run_cmd(["parted", "-s", "-a", "optimal", disk, "mkpart", "CHOROS-EFI", "fat32", f"{s_mib}MiB", f"{split_mib}MiB"])
+            self.run_cmd(["partprobe", disk])
+            self.run_cmd(["udevadm", "settle"])
+            after_esp = list_disk_part_devs(disk)
+            new_esp = sorted(after_esp - before)
+            if not new_esp:
+                raise RuntimeError("Failed to detect newly created ChorOS EFI partition.")
+            efi_part = new_esp[0]
+            if is_efi:
+                esp_num = get_part_number(efi_part)
+                self.run_cmd(["parted", "-s", disk, "set", str(esp_num), "esp", "on"])
+
+            self.run_cmd(["parted", "-s", "-a", "optimal", disk, "mkpart", "CHOROS", "btrfs", f"{split_mib}MiB", f"{e_mib}MiB"])
+            self.run_cmd(["partprobe", disk])
+            self.run_cmd(["udevadm", "settle"])
+            after_root = list_disk_part_devs(disk)
+            new_root = sorted(after_root - after_esp)
+            if not new_root:
+                raise RuntimeError("Failed to detect newly created ChorOS Btrfs partition.")
+            root_part = new_root[0]
+        else:
+            # MBR (msdos): check existing primary partition count (max 4 primary; use extended/logical if needed)
+            out = subprocess.check_output(["parted", "-ms", disk, "print"], text=True, stderr=subprocess.DEVNULL)
+            prim_count = 0
+            has_extended = False
+            for line in out.splitlines():
+                cols = line.rstrip(";").split(":")
+                if cols and cols[0].isdigit():
+                    pnum = int(cols[0])
+                    if pnum <= 4:
+                        prim_count += 1
+                    if len(cols) >= 5 and "extended" in cols[4].lower():
+                        has_extended = True
+            ptype = "primary"
+            if prim_count >= 3 and not has_extended:
+                self.run_cmd(["parted", "-s", "-a", "optimal", disk, "mkpart", "extended", f"{s_mib}MiB", f"{e_mib}MiB"])
+                self.run_cmd(["partprobe", disk])
+                self.run_cmd(["udevadm", "settle"])
+                before = list_disk_part_devs(disk)
+                s_mib += 1
+                split_mib = s_mib + esp_mib
+                ptype = "logical"
+            elif has_extended and prim_count >= 3:
+                ptype = "logical"
+                s_mib += 1
+                split_mib = s_mib + esp_mib
+
+            self.run_cmd(["parted", "-s", "-a", "optimal", disk, "mkpart", ptype, "fat32", f"{s_mib}MiB", f"{split_mib}MiB"])
+            self.run_cmd(["partprobe", disk])
+            self.run_cmd(["udevadm", "settle"])
+            after_esp = list_disk_part_devs(disk)
+            new_esp = sorted(after_esp - before)
+            if not new_esp:
+                raise RuntimeError("Failed to detect newly created ChorOS Boot partition.")
+            efi_part = new_esp[0]
+
+            root_s_mib = split_mib + (1 if ptype == "logical" else 0)
+            self.run_cmd(["parted", "-s", "-a", "optimal", disk, "mkpart", ptype, "btrfs", f"{root_s_mib}MiB", f"{e_mib}MiB"])
+            self.run_cmd(["partprobe", disk])
+            self.run_cmd(["udevadm", "settle"])
+            after_root = list_disk_part_devs(disk)
+            new_root = sorted(after_root - after_esp)
+            if not new_root:
+                raise RuntimeError("Failed to detect newly created ChorOS Btrfs partition.")
+            root_part = new_root[0]
+
+        subprocess.run(["sleep", "2"])
+        self.run_cmd(["mkfs.fat", "-F32", "-n", "CHOROS-EFI" if is_efi else "CHOROS-BOOT", efi_part])
+        self.run_cmd(["mkfs.btrfs", "-f", "-L", "CHOROS", root_part])
+        return efi_part, root_part
+
+    def _shrink_windows_and_create_parts(self, part_dev, choros_gb, is_efi):
+        """Safely shrink Windows NTFS partition and create ChorOS EFI + Btrfs in freed space."""
+        pk = subprocess.check_output(["lsblk", "-no", "pkname", part_dev], text=True).strip().splitlines()[0]
+        disk = f"/dev/{pk}"
+        pttype = get_disk_pttype(disk)
+        part_num = get_part_number(part_dev)
+        sec_size = int(subprocess.check_output(["blockdev", "--getss", disk], text=True).strip() or "512")
+
+        unmount_device(part_dev)
+        start_b, end_b, size_b = get_part_bounds_bytes(disk, part_num)
+        mib = 1024 * 1024
+        gib = 1024**3
+
+        # Keep 16 MiB safety pad between NTFS end and partition end during resize, then expand NTFS back into pad
+        choros_b = int(choros_gb * gib)
+        new_part_size_b = ((size_b - choros_b) // mib) * mib
+        new_ntfs_b = new_part_size_b - 16 * mib
+        if new_ntfs_b < 20 * gib or new_part_size_b >= size_b - 16 * gib:
+            raise RuntimeError("Invalid shrink size calculation — aborting safely without modifying Windows.")
+
+        self.progress.emit(14, f"Checking Windows NTFS partition ({part_dev}) before shrinking...")
+        self.run_cmd(["ntfsresize", "--no-action", "--force", "-s", str(new_ntfs_b), part_dev])
+
+        self.progress.emit(16, f"Shrinking Windows NTFS partition to {new_part_size_b / gib:.1f} GB...")
+        self.run_cmd(["ntfsresize", "--force", "--no-progress-bar", "-s", str(new_ntfs_b), part_dev])
+
+        # Resize partition table entry safely using sfdisk with exact sector counts
+        new_sectors = new_part_size_b // sec_size
+        self.log.emit(f"$ sfdisk --no-reread -N {part_num} {disk}  (size={new_sectors} sectors)")
+        p = subprocess.Popen(
+            ["sfdisk", "--no-reread", "-N", str(part_num), disk],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+        )
+        out, _ = p.communicate(f", {new_sectors}\n")
+        for line in (out or "").splitlines():
+            if line.strip():
+                self.log.emit(line)
+        if p.returncode != 0:
+            raise RuntimeError(f"sfdisk failed ({p.returncode}) while shrinking partition table.")
+
+        self.run_cmd(["partprobe", disk])
+        self.run_cmd(["udevadm", "settle"])
+        subprocess.run(["sleep", "2"])
+
+        # Grow NTFS cleanly into the 16 MiB safety buffer so filesystem matches partition end exactly
+        self.run_cmd(["ntfsresize", "--force", "--no-progress-bar", part_dev])
+
+        new_start_b, new_end_b, _ = get_part_bounds_bytes(disk, part_num)
+        gap_start_b = new_end_b + 1
+        gap_end_b = end_b
+        self.progress.emit(20, "Creating ChorOS EFI (1 GB) and Btrfs partitions in freed space...")
+        return self._create_dualboot_parts_in_gap(disk, pttype, gap_start_b, gap_end_b, is_efi)
+
     def run(self):
         cfg = self.cfg
         target_disk = cfg["disk"] if cfg.get("part_mode") == "erase" else None
@@ -878,15 +1283,17 @@ class InstallWorker(QThread):
                 disk = cfg["disk"]
                 if not disk:
                     raise RuntimeError("No target disk selected.")
+                for pdev in list_disk_part_devs(disk):
+                    unmount_device(pdev)
                 sep = "p" if ("nvme" in disk or "mmcblk" in disk) else ""
                 efi_part = f"{disk}{sep}1"
                 root_part = f"{disk}{sep}2"
                 self.run_cmd(["wipefs", "-af", disk])
                 if is_efi:
                     self.run_cmd(["parted", "-s", disk, "mklabel", "gpt"])
-                    self.run_cmd(["parted", "-s", disk, "mkpart", "EFI", "fat32", "1MiB", "513MiB"])
+                    self.run_cmd(["parted", "-s", disk, "mkpart", "EFI", "fat32", "1MiB", "1025MiB"])
                     self.run_cmd(["parted", "-s", disk, "set", "1", "esp", "on"])
-                    self.run_cmd(["parted", "-s", disk, "mkpart", "CHOROS", "btrfs", "513MiB", "100%"])
+                    self.run_cmd(["parted", "-s", disk, "mkpart", "CHOROS", "btrfs", "1025MiB", "100%"])
                 else:
                     self.run_cmd(["parted", "-s", disk, "mklabel", "msdos"])
                     self.run_cmd(["parted", "-s", disk, "mkpart", "primary", "fat32", "1MiB", "513MiB"])
@@ -898,11 +1305,61 @@ class InstallWorker(QThread):
                 self.run_cmd(["mkfs.fat", "-F32", "-n", "EFI" if is_efi else "BOOT", efi_part])
                 self.run_cmd(["mkfs.btrfs", "-f", "-L", "CHOROS", root_part])
             else:
-                efi_part = cfg["efi_part"]
-                root_part = cfg["root_part"]
-                if not efi_part or not root_part:
-                    raise RuntimeError("Select both existing EFI partition and ChorOS target partition.")
-                self.run_cmd(["mkfs.btrfs", "-f", "-L", "CHOROS", root_part])
+                submode = cfg.get("dual_submode", "manual")
+                if submode == "free":
+                    sp = cfg.get("free_space")
+                    if not sp:
+                        raise RuntimeError("No unallocated free space selected.")
+                    efi_part, root_part = self._create_dualboot_parts_in_gap(
+                        sp["disk"], sp["pttype"], sp["start_b"], sp["end_b"], is_efi
+                    )
+                elif submode == "shrink":
+                    win_part = cfg.get("shrink_part")
+                    choros_gb = int(cfg.get("shrink_gb") or 0)
+                    if not win_part or choros_gb < 20:
+                        raise RuntimeError("Select a Windows partition and allocate at least 20 GB for ChorOS.")
+                    efi_part, root_part = self._shrink_windows_and_create_parts(win_part, choros_gb, is_efi)
+                else:
+                    efi_part = cfg["efi_part"]
+                    root_part = cfg["root_part"]
+                    if not root_part:
+                        raise RuntimeError("Select target ChorOS partition.")
+                    if is_efi and not efi_part:
+                        raise RuntimeError("Select existing EFI partition.")
+                    if efi_part == root_part:
+                        raise RuntimeError("EFI partition and ChorOS Root partition cannot be the same partition!")
+                    unmount_device(root_part)
+                    if efi_part:
+                        unmount_device(efi_part)
+
+                    # Auto-protect cramped 100 MB Windows EFI partitions from ENOSPC by carving a 1 GB ChorOS ESP
+                    # out of the selected target root partition on GPT (leaving Windows EFI 100% untouched!).
+                    carved = False
+                    if is_efi and efi_part:
+                        free_mb, _ = probe_efi_info(efi_part)
+                        if free_mb is not None and free_mb < 140:
+                            pk = subprocess.check_output(["lsblk", "-no", "pkname", root_part], text=True).strip().splitlines()[0]
+                            rdisk = f"/dev/{pk}"
+                            rpt = get_disk_pttype(rdisk)
+                            rnum = get_part_number(root_part)
+                            rstart, rend, rsize = get_part_bounds_bytes(rdisk, rnum)
+                            if rpt == "gpt" and rsize >= 18 * (1024**3):
+                                self.log.emit(
+                                    f"[INFO] Selected EFI ({efi_part}) only has {free_mb} MB free (< 140 MB). "
+                                    f"Creating a dedicated 1 GB ChorOS EFI + Btrfs inside {root_part} so Windows EFI stays untouched."
+                                )
+                                self.run_cmd(["parted", "-s", rdisk, "rm", str(rnum)])
+                                self.run_cmd(["partprobe", rdisk])
+                                self.run_cmd(["udevadm", "settle"])
+                                efi_part, root_part = self._create_dualboot_parts_in_gap(rdisk, rpt, rstart, rend, True)
+                                carved = True
+                            else:
+                                raise RuntimeError(
+                                    f"Selected EFI partition ({efi_part}) only has {free_mb} MB free — at least 140 MB is required "
+                                    f"for the kernel & initramfs. Use 'Unallocated space' / 'Shrink Windows' mode or create a 1 GB FAT32 EFI partition."
+                                )
+                    if not carved:
+                        self.run_cmd(["mkfs.btrfs", "-f", "-L", "CHOROS", root_part])
 
             # 3. Btrfs subvolumes & mount
             self.progress.emit(22, "Creating Btrfs subvolumes & mounting...")
@@ -918,7 +1375,8 @@ class InstallWorker(QThread):
             self.run_cmd(["mount", "-o", f"{opts},subvol=@home", root_part, "/mnt/home"])
             self.run_cmd(["mount", "-o", f"{opts},subvol=@cache", root_part, "/mnt/var/cache"])
             self.run_cmd(["mount", "-o", f"{opts},subvol=@log", root_part, "/mnt/var/log"])
-            self.run_cmd(["mount", efi_part, "/mnt/boot/efi"])
+            if efi_part:
+                self.run_cmd(["mount", efi_part, "/mnt/boot/efi"])
 
             # 4. Install packages with live progress feedback (35% -> 72%)
             self.progress.emit(35, "Downloading & installing ChorOS packages (this may take 5–15 min)...")
@@ -1193,6 +1651,10 @@ class ChorosInstaller(QMainWindow):
             "kb1": def_kb1,
             "kb2": def_kb2,
             "part_mode": "erase",
+            "dual_submode": "free",
+            "free_space": None,
+            "shrink_part": "",
+            "shrink_gb": 40,
             "disk": "",
             "efi_part": "",
             "root_part": "",
@@ -1506,17 +1968,84 @@ class ChorosInstaller(QMainWindow):
 
         self.dual_frame = QFrame(objectName="infoBox")
         df = QVBoxLayout(self.dual_frame)
-        df.addWidget(QLabel("DUAL-BOOT (EFI IS NOT FORMATTED)", objectName="sectionLabel"))
-        df.addWidget(QLabel("1. Existing EFI partition (FAT32):", objectName="stepSub"))
+        df.setSpacing(10)
+        df.addWidget(QLabel("DUAL-BOOT ALONGSIDE WINDOWS (WINDOWS EFI IS NEVER FORMATTED)", objectName="sectionLabel"))
+
+        # 3 sub-mode buttons: Unallocated free space | Shrink Windows | Manual partitions
+        sub_row = QHBoxLayout()
+        sub_row.setSpacing(8)
+        self.btn_dual_free = QPushButton("Свободное место (Авто)", objectName="card")
+        self.btn_dual_shrink = QPushButton("Сжать Windows (Авто)", objectName="card")
+        self.btn_dual_manual = QPushButton("Выбрать вручную", objectName="card")
+        for b, sm in ((self.btn_dual_free, "free"), (self.btn_dual_shrink, "shrink"), (self.btn_dual_manual, "manual")):
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(lambda _, m=sm: self.set_dual_submode(m))
+            sub_row.addWidget(b)
+        df.addLayout(sub_row)
+
+        # Sub-panel 1: Unallocated free space (best & safest)
+        self.dual_free_box = QWidget()
+        fl = QVBoxLayout(self.dual_free_box)
+        fl.setContentsMargins(0, 4, 0, 0)
+        fl.setSpacing(6)
+        self.lbl_free_hint = QLabel(
+            "Установщик сам создаст отдельный EFI-раздел (1 ГБ) и Btrfs-раздел для ChorOS в неразмеченной области. "
+            "Windows и её 100 МБ EFI не затрагиваются.",
+            objectName="stepSub"
+        )
+        self.lbl_free_hint.setWordWrap(True)
+        fl.addWidget(self.lbl_free_hint)
+        self.free_combo = QComboBox()
+        fl.addWidget(self.free_combo)
+        df.addWidget(self.dual_free_box)
+
+        # Sub-panel 2: Auto-shrink Windows NTFS with live slider
+        self.dual_shrink_box = QWidget()
+        sl = QVBoxLayout(self.dual_shrink_box)
+        sl.setContentsMargins(0, 4, 0, 0)
+        sl.setSpacing(8)
+        sl.addWidget(QLabel("Раздел Windows (NTFS) для безопасного сжатия:", objectName="stepSub"))
+        self.shrink_combo = QComboBox()
+        self.shrink_combo.currentIndexChanged.connect(self.on_shrink_part_changed)
+        sl.addWidget(self.shrink_combo)
+
+        self.lbl_shrink_status = QLabel("", objectName="stepSub")
+        self.lbl_shrink_status.setWordWrap(True)
+        sl.addWidget(self.lbl_shrink_status)
+
+        self.shrink_slider = QSlider(Qt.Orientation.Horizontal)
+        self.shrink_slider.setMinimum(20)
+        self.shrink_slider.setMaximum(100)
+        self.shrink_slider.setValue(40)
+        self.shrink_slider.valueChanged.connect(self.on_shrink_slider_changed)
+        sl.addWidget(self.shrink_slider)
+
+        self.lbl_shrink_split = QLabel("", styleSheet="color:#00f5d4; font-weight:600; font-size:12px;")
+        sl.addWidget(self.lbl_shrink_split)
+        df.addWidget(self.dual_shrink_box)
+
+        # Sub-panel 3: Manual partitions (with smart 100 MB Windows EFI protection)
+        self.dual_manual_box = QWidget()
+        ml = QVBoxLayout(self.dual_manual_box)
+        ml.setContentsMargins(0, 4, 0, 0)
+        ml.setSpacing(6)
+        ml.addWidget(QLabel("1. Существующий EFI-раздел (FAT32, не форматируется):", objectName="stepSub"))
         self.efi_combo = QComboBox()
-        df.addWidget(self.efi_combo)
-        df.addWidget(QLabel("2. Target ChorOS partition (formatted as Btrfs):", objectName="stepSub"))
+        self.efi_combo.currentIndexChanged.connect(self.update_manual_efi_hint)
+        ml.addWidget(self.efi_combo)
+        ml.addWidget(QLabel("2. Целевой раздел под ChorOS (будет отформатирован в Btrfs, ≥ 16 ГБ):", objectName="stepSub"))
         self.root_combo = QComboBox()
-        df.addWidget(self.root_combo)
+        self.root_combo.currentIndexChanged.connect(self.update_manual_efi_hint)
+        ml.addWidget(self.root_combo)
+        self.lbl_manual_warn = QLabel("", objectName="stepSub")
+        self.lbl_manual_warn.setWordWrap(True)
+        ml.addWidget(self.lbl_manual_warn)
+        df.addWidget(self.dual_manual_box)
+
         gp_row = QHBoxLayout()
         btn_gp = QPushButton("GParted", objectName="secondaryBtn")
         btn_gp.clicked.connect(lambda: subprocess.Popen(["gparted"]))
-        btn_ref = QPushButton("↻ Refresh", objectName="secondaryBtn")
+        btn_ref = QPushButton("↻ Обновить диски", objectName="secondaryBtn")
         btn_ref.clicked.connect(self.refresh_disks)
         gp_row.addWidget(btn_gp)
         gp_row.addWidget(btn_ref)
@@ -1525,19 +2054,152 @@ class ChorosInstaller(QMainWindow):
         lay.addWidget(self.dual_frame)
 
         lay.addStretch()
+        self._parts_detailed = []
+        self._free_spaces = []
+        self._shrink_probes = {}
         self.refresh_disks()
         self.set_part_mode("erase")
         return w
 
+    def set_dual_submode(self, submode):
+        self.cfg["dual_submode"] = submode
+        for b, m in ((self.btn_dual_free, "free"), (self.btn_dual_shrink, "shrink"), (self.btn_dual_manual, "manual")):
+            b.setProperty("selected", m == submode)
+            b.style().unpolish(b); b.style().polish(b)
+        self.dual_free_box.setVisible(submode == "free")
+        self.dual_shrink_box.setVisible(submode == "shrink")
+        self.dual_manual_box.setVisible(submode == "manual")
+        if submode == "shrink":
+            self.on_shrink_part_changed()
+        elif submode == "manual":
+            self.update_manual_efi_hint()
+
+    def on_shrink_part_changed(self):
+        idx = self.shrink_combo.currentIndex()
+        pinfo = self.shrink_combo.itemData(idx) if idx >= 0 else None
+        if not pinfo:
+            self.shrink_slider.setEnabled(False)
+            self.lbl_shrink_status.setText("⚠ Не найдено разделов Windows (NTFS ≥ 18 ГБ). Выберите «Свободное место» или «Выбрать вручную».")
+            self.lbl_shrink_status.setStyleSheet("color:#fbbf24;")
+            self.lbl_shrink_split.setText("")
+            self._cur_shrink_probe = None
+            return
+        dev = pinfo["dev"]
+        if dev not in self._shrink_probes:
+            self._shrink_probes[dev] = probe_ntfs_shrinkable(pinfo)
+        probe = self._shrink_probes[dev]
+        self._cur_shrink_probe = probe
+        if not probe["ok"]:
+            self.shrink_slider.setEnabled(False)
+            hint = probe["error"]
+            if probe.get("hibernated"):
+                hint += " — зайдите в Windows и нажмите «Перезагрузка» (не «Завершение работы»), чтобы отключить Fast Startup, либо сожмите диск C: в Управлении дисками Windows."
+            self.lbl_shrink_status.setText(f"⚠ {hint}")
+            self.lbl_shrink_status.setStyleSheet("color:#fb7185;")
+            self.lbl_shrink_split.setText("")
+            return
+        max_gb = max(20, probe["max_choros_gb"])
+        default_gb = min(max_gb, max(32, max_gb // 2))
+        self.shrink_slider.setEnabled(True)
+        self.shrink_slider.blockSignals(True)
+        self.shrink_slider.setMinimum(20)
+        self.shrink_slider.setMaximum(max_gb)
+        self.shrink_slider.setValue(default_gb)
+        self.shrink_slider.blockSignals(False)
+        self.lbl_shrink_status.setText("✓ Раздел Windows можно безопасно сжать. Выберите, сколько ГБ выделить под ChorOS:")
+        self.lbl_shrink_status.setStyleSheet("color:#34d399;")
+        self.on_shrink_slider_changed(default_gb)
+
+    def on_shrink_slider_changed(self, val):
+        idx = self.shrink_combo.currentIndex()
+        pinfo = self.shrink_combo.itemData(idx) if idx >= 0 else None
+        if not pinfo:
+            return
+        total_gb = pinfo["size_gb"]
+        win_gb = max(0.0, total_gb - val)
+        self.cfg["shrink_part"] = pinfo["dev"]
+        self.cfg["shrink_gb"] = int(val)
+        self.lbl_shrink_split.setText(
+            f"Windows останется: ~{win_gb:.1f} ГБ   |   ChorOS получит: {val} ГБ (1 ГБ EFI + {val - 1} ГБ Btrfs)"
+        )
+
+    def update_manual_efi_hint(self):
+        efi_dev = self.efi_combo.currentData() or ""
+        root_dev = self.root_combo.currentData() or ""
+        pmap = {p["dev"]: p for p in self._parts_detailed}
+        ep = pmap.get(efi_dev)
+        rp = pmap.get(root_dev)
+        msgs = []
+        color = "#94a3b8"
+        if efi_dev and root_dev and efi_dev == root_dev:
+            msgs.append("✗ Ошибка: EFI и раздел ChorOS не могут быть одним и тем же разделом!")
+            color = "#fb7185"
+        if rp and rp["is_win_ntfs"]:
+            msgs.append("⚠ Внимание: выбранный целевой раздел — это Windows (NTFS)! Форматирование сотрёт Windows.")
+            color = "#fb7185"
+        if rp and rp["size_gb"] < 15.0:
+            msgs.append(f"⚠ Целевой раздел слишком мал ({rp['size_gb']:.1f} ГБ — нужно минимум 15 ГБ).")
+            color = "#fb7185"
+        if ep and ep.get("free_mb") is not None and ep["free_mb"] < 140:
+            msgs.append(
+                f"ℹ В выбранном EFI ({efi_dev}) свободно только {ep['free_mb']} МБ (стандартный 100 МБ Windows EFI). "
+                "Установщик сам выделит отдельный 1 ГБ EFI внутри целевого раздела ChorOS, не трогая Windows EFI!"
+            )
+            if color == "#94a3b8":
+                color = "#38bdf8"
+        self.lbl_manual_warn.setText("\n".join(msgs))
+        self.lbl_manual_warn.setStyleSheet(f"color:{color};")
+
     def refresh_disks(self):
+        self._shrink_probes = {}
         self.disk_combo.clear()
         for dev, label in detect_disks():
             self.disk_combo.addItem(label, dev)
+
+        self._parts_detailed = detect_partitions_detailed()
+        self._free_spaces = detect_unallocated_spaces(min_gb=16.0)
+
+        self.free_combo.clear()
+        if self._free_spaces:
+            for sp in self._free_spaces:
+                self.free_combo.addItem(sp["display"], sp)
+        else:
+            self.free_combo.addItem("Неразмеченного места ≥ 16 ГБ не найдено (используйте «Сжать Windows» или GParted)", None)
+
+        self.shrink_combo.clear()
+        win_parts = [p for p in self._parts_detailed if p["is_win_ntfs"]]
+        for p in win_parts:
+            self.shrink_combo.addItem(p["display"], p)
+
+        self.efi_combo.blockSignals(True)
+        self.root_combo.blockSignals(True)
         self.efi_combo.clear()
         self.root_combo.clear()
-        for dev, label in detect_partitions():
-            self.efi_combo.addItem(label, dev)
-            self.root_combo.addItem(label, dev)
+        efi_best_idx = 0
+        root_best_idx = -1
+        for i, p in enumerate(self._parts_detailed):
+            self.efi_combo.addItem(p["display"], p["dev"])
+            self.root_combo.addItem(p["display"], p["dev"])
+            if p["has_win_efi"] or (p["is_efi"] and efi_best_idx == 0):
+                efi_best_idx = i
+            if (not p["is_efi"]) and (not p["is_win_ntfs"]) and p["size_gb"] >= 15.0 and root_best_idx == -1:
+                root_best_idx = i
+        if self.efi_combo.count() > 0:
+            self.efi_combo.setCurrentIndex(efi_best_idx)
+        if root_best_idx >= 0:
+            self.root_combo.setCurrentIndex(root_best_idx)
+        elif self.root_combo.count() > 1:
+            self.root_combo.setCurrentIndex(1 if efi_best_idx == 0 else 0)
+        self.efi_combo.blockSignals(False)
+        self.root_combo.blockSignals(False)
+
+        # Smart default sub-mode: free space if available, else shrink Windows if NTFS found, else manual
+        if self._free_spaces:
+            self.set_dual_submode("free")
+        elif win_parts:
+            self.set_dual_submode("shrink")
+        else:
+            self.set_dual_submode("manual")
 
     def set_part_mode(self, mode):
         self.cfg["part_mode"] = mode
@@ -1853,6 +2515,10 @@ class ChorosInstaller(QMainWindow):
         self.cfg["disk"] = self.disk_combo.currentData() or ""
         self.cfg["efi_part"] = self.efi_combo.currentData() or ""
         self.cfg["root_part"] = self.root_combo.currentData() or ""
+        self.cfg["free_space"] = self.free_combo.currentData()
+        if self.shrink_combo.currentIndex() >= 0 and self.shrink_combo.currentData():
+            self.cfg["shrink_part"] = self.shrink_combo.currentData()["dev"]
+            self.cfg["shrink_gb"] = int(self.shrink_slider.value())
         self.cfg["username"] = self.in_user.text().strip()
         self.cfg["hostname"] = self.in_host.text().strip() or "choros-pc"
         self.cfg["password"] = self.in_pass.text()
@@ -1869,7 +2535,15 @@ class ChorosInstaller(QMainWindow):
                     apps.append(f"{n} + AI-Unlocker")
                 else:
                     apps.append(n)
-        disk_txt = f"Erase {self.cfg['disk']} (Btrfs)" if self.cfg["part_mode"] == "erase" else f"Dual-boot: EFI={self.cfg['efi_part']}, Root={self.cfg['root_part']} (Btrfs)"
+        if self.cfg["part_mode"] == "erase":
+            disk_txt = f"Erase {self.cfg['disk']} (1 GB EFI + Btrfs)"
+        elif self.cfg.get("dual_submode") == "free" and self.cfg.get("free_space"):
+            sp = self.cfg["free_space"]
+            disk_txt = f"Dual-boot (Free space): {sp['disk']} — {sp['size_gb']:.1f} GB (new 1 GB ChorOS EFI + Btrfs; Windows untouched)"
+        elif self.cfg.get("dual_submode") == "shrink":
+            disk_txt = f"Dual-boot (Shrink Windows): {self.cfg['shrink_part']} -> allocate {self.cfg['shrink_gb']} GB for ChorOS (1 GB EFI + Btrfs)"
+        else:
+            disk_txt = f"Dual-boot (Manual): EFI={self.cfg['efi_part']}, Root={self.cfg['root_part']} (Btrfs)"
 
         boot_mode_txt = "Limine (UEFI + Windows 11 auto-detect)" if self._efi_ok else "Limine (Legacy BIOS / MBR)"
         self.summary_label.setText(
@@ -1913,6 +2587,55 @@ class ChorosInstaller(QMainWindow):
             self.set_step(self.current_step - 1)
 
     def go_next(self):
+        if self.current_step == 1:
+            if self.cfg["part_mode"] == "erase":
+                if not self.disk_combo.currentData():
+                    QMessageBox.warning(self, "ChorOS", "Выберите целевой диск для установки.")
+                    return
+            else:
+                sm = self.cfg.get("dual_submode", "manual")
+                if sm == "free":
+                    if not self.free_combo.currentData():
+                        QMessageBox.warning(
+                            self, "ChorOS",
+                            "Неразмеченного места ≥ 16 ГБ не найдено.\nПереключитесь на «Сжать Windows (Авто)» или освободите место в GParted."
+                        )
+                        return
+                elif sm == "shrink":
+                    probe = getattr(self, "_cur_shrink_probe", None)
+                    if not probe or not probe.get("ok"):
+                        QMessageBox.warning(
+                            self, "ChorOS",
+                            "Невозможно автоматически сжать выбранный раздел Windows.\n"
+                            "Если включён Fast Startup — перезагрузите Windows (кнопка «Перезагрузка»), либо сожмите диск C: в Windows и выберите «Свободное место»."
+                        )
+                        return
+                else:
+                    efi_dev = self.efi_combo.currentData() or ""
+                    root_dev = self.root_combo.currentData() or ""
+                    if not root_dev or (self._efi_ok and not efi_dev):
+                        QMessageBox.warning(self, "ChorOS", "Выберите EFI-раздел и целевой раздел под ChorOS.")
+                        return
+                    if efi_dev == root_dev:
+                        QMessageBox.warning(self, "ChorOS", "EFI-раздел и раздел под ChorOS не могут совпадать!")
+                        return
+                    pmap = {p["dev"]: p for p in self._parts_detailed}
+                    rp = pmap.get(root_dev)
+                    if rp and rp["size_gb"] < 15.0:
+                        QMessageBox.warning(self, "ChorOS", f"Раздел {root_dev} слишком мал ({rp['size_gb']:.1f} ГБ). Минимум 15 ГБ.")
+                        return
+                    if rp and rp["is_win_ntfs"]:
+                        ans = QMessageBox.warning(
+                            self, "ChorOS — Внимание!",
+                            f"Раздел {root_dev} похож на раздел Windows (NTFS)!\n"
+                            "Если продолжить, Windows на этом разделе будет СТЁРТА.\n\n"
+                            "Для сохранения Windows используйте «Сжать Windows (Авто)» или «Свободное место».\n"
+                            "Всё равно отформатировать этот раздел?",
+                            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                            QMessageBox.StandardButton.No,
+                        )
+                        if ans != QMessageBox.StandardButton.Yes:
+                            return
         if self.current_step == 4:
             u = self.in_user.text().strip()
             p1, p2 = self.in_pass.text(), self.in_pass2.text()

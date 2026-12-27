@@ -1,5 +1,5 @@
 pkgname=choros-limine-theme
-pkgver=1.2.1
+pkgver=1.3.0
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) Limine bootloader theme, dual-boot installer and kernel sync hook"
 arch=('any')
@@ -36,7 +36,23 @@ if mountpoint -q /boot/efi 2>/dev/null || [ -d /boot/efi/EFI ]; then
 fi
 
 mkdir -p "${ESP_DIR}/choros"
-for f in vmlinuz-linux-cachyos initramfs-linux-cachyos.img vmlinuz-linux initramfs-linux.img amd-ucode.img intel-ucode.img; do
+
+# Only sync microcode matching the host CPU vendor to save space on smaller ESPs
+UCODE_FILE=""
+if grep -qi 'AuthenticAMD' /proc/cpuinfo 2>/dev/null; then
+  UCODE_FILE="amd-ucode.img"
+elif grep -qi 'GenuineIntel' /proc/cpuinfo 2>/dev/null; then
+  UCODE_FILE="intel-ucode.img"
+fi
+
+FILES=(vmlinuz-linux-cachyos initramfs-linux-cachyos.img vmlinuz-linux initramfs-linux.img)
+if [ -n "${UCODE_FILE}" ]; then
+  FILES+=("${UCODE_FILE}")
+else
+  FILES+=(amd-ucode.img intel-ucode.img)
+fi
+
+for f in "${FILES[@]}"; do
   if [ -f "/boot/${f}" ]; then
     cp -f "/boot/${f}" "${ESP_DIR}/choros/${f}"
   fi
@@ -137,14 +153,57 @@ ${UCODE_LINES}    module_path: boot():/choros/${INITRAMFS}
     cmdline: ${KERNEL_OPTS}
 CONF
 
-# Auto-detect Windows 11 Boot Manager for dual-boot
-if [ -f "${ESP_DIR}/EFI/Microsoft/Boot/bootmgfw.efi" ]; then
-  cat >> "${LIMINE_CONF}" <<'WINCONF'
+# Auto-detect Windows 10/11 Boot Manager for dual-boot (same ESP OR any other ESP/disk via PARTUUID)
+WIN_FOUND=0
+if [ -d "${ESP_DIR}/EFI" ]; then
+  WIN_REL="$(find "${ESP_DIR}/EFI" -maxdepth 4 -iname 'bootmgfw.efi' -print -quit 2>/dev/null || true)"
+  if [ -n "${WIN_REL}" ]; then
+    WIN_PATH="${WIN_REL#${ESP_DIR}}"
+    cat >> "${LIMINE_CONF}" <<WINCONF
 
-/Windows 11
+/Windows
     protocol: efi_chainload
-    image_path: boot():/EFI/Microsoft/Boot/bootmgfw.efi
+    image_path: boot():${WIN_PATH}
 WINCONF
+    WIN_FOUND=1
+  fi
+fi
+
+if [ "${WIN_FOUND}" -eq 0 ] && [ -d /sys/firmware/efi ]; then
+  ESP_CUR="$(findmnt -n -o SOURCE "${ESP_DIR}" 2>/dev/null | sed 's/\[.*\]//' || true)"
+  PROBE_MNT="$(mktemp -d /tmp/choros-win-esp.XXXXXX)"
+  while read -r DEV FSTYPE PARTUUID; do
+    [ -n "${DEV}" ] && [ "${FSTYPE}" = "vfat" ] && [ -n "${PARTUUID}" ] || continue
+    [ "${DEV}" = "${ESP_CUR}" ] && continue
+    # Check if already mounted somewhere first
+    EXISTING_MNT="$(findmnt -n -o TARGET "${DEV}" 2>/dev/null | head -n1 || true)"
+    MOUNTED_BY_US=0
+    CHECK_DIR="${EXISTING_MNT}"
+    if [ -z "${CHECK_DIR}" ]; then
+      if mount -o ro "${DEV}" "${PROBE_MNT}" 2>/dev/null; then
+        CHECK_DIR="${PROBE_MNT}"
+        MOUNTED_BY_US=1
+      else
+        continue
+      fi
+    fi
+    WIN_REL="$(find "${CHECK_DIR}/EFI" -maxdepth 4 -iname 'bootmgfw.efi' -print -quit 2>/dev/null || true)"
+    if [ -n "${WIN_REL}" ]; then
+      WIN_PATH="${WIN_REL#${CHECK_DIR}}"
+      cat >> "${LIMINE_CONF}" <<WINCONF
+
+/Windows
+    protocol: efi_chainload
+    image_path: guid(${PARTUUID}):${WIN_PATH}
+WINCONF
+      WIN_FOUND=1
+    fi
+    if [ "${MOUNTED_BY_US}" -eq 1 ]; then
+      umount "${PROBE_MNT}" 2>/dev/null || true
+    fi
+    [ "${WIN_FOUND}" -eq 1 ] && break
+  done < <(lsblk -nrpo NAME,FSTYPE,PARTUUID 2>/dev/null || true)
+  rmdir "${PROBE_MNT}" 2>/dev/null || true
 fi
 
 cp -f "${LIMINE_CONF}" "${ESP_DIR}/limine.conf"
@@ -156,6 +215,10 @@ ESP_PART="$(cat "/sys/class/block/$(basename "${ESP_SRC}")/partition" 2>/dev/nul
 
 if [ -d /sys/firmware/efi/efivars ]; then
   if [ -n "${ESP_DISK}" ] && [ -n "${ESP_PART}" ]; then
+    # Remove stale ChorOS entries so reinstalls don't create duplicates in BIOS
+    for bnum in $(efibootmgr 2>/dev/null | awk -F'[* ]' '/ChorOS \(Chorus Linux\)/{gsub(/^Boot/,"",$1); print $1}'); do
+      efibootmgr -b "${bnum}" -B >/dev/null 2>&1 || true
+    done
     efibootmgr --create --disk "/dev/${ESP_DISK}" --part "${ESP_PART}" \
       --label "ChorOS (Chorus Linux)" --loader '\EFI\limine\BOOTX64.EFI' --unicode || true
   fi
