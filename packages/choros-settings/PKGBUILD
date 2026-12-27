@@ -1,10 +1,10 @@
 pkgname=choros-settings
-pkgver=1.2.8
+pkgver=1.2.9
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) post-install defaults, DE theming, default browser and CachyOS CPU repo optimizer"
 arch=('any')
 license=('MIT')
-depends=('bash')
+depends=('bash' 'webkitgtk-6.0' 'webkit2gtk-4.1')
 install=choros-settings.install
 
 package() {
