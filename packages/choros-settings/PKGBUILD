@@ -1,14 +1,91 @@
 pkgname=choros-settings
-pkgver=1.2.12
+pkgver=1.2.13
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) post-install defaults, DE theming, default browser and CachyOS CPU repo optimizer"
 arch=('any')
 license=('MIT')
-depends=('bash' 'choros-welcome' 'webkitgtk-6.0' 'webkit2gtk-4.1' 'lib32-mesa' 'usb_modeswitch' 'iw' 'wireless-regdb' 'usbutils')
+depends=('bash' 'choros-welcome' 'webkitgtk-6.0' 'webkit2gtk-4.1' 'lib32-mesa' 'usb_modeswitch' 'iw' 'wireless-regdb' 'usbutils' 'ttf-roboto')
 install=choros-settings.install
 
 package() {
-  install -dm755 "${pkgdir}/usr/local/bin" "${pkgdir}/etc/choros" "${pkgdir}/etc/skel/.config/alacritty" "${pkgdir}/etc/skel/.config/autostart" "${pkgdir}/usr/share/applications" "${pkgdir}/etc/xdg/autostart" "${pkgdir}/usr/share/libalpm/hooks" "${pkgdir}/etc/NetworkManager/conf.d" "${pkgdir}/etc/modprobe.d"
+  install -dm755 "${pkgdir}/usr/local/bin" "${pkgdir}/etc/choros" "${pkgdir}/etc/skel/.config/alacritty" "${pkgdir}/etc/skel/.config/autostart" "${pkgdir}/usr/share/applications" "${pkgdir}/etc/xdg/autostart" "${pkgdir}/usr/share/libalpm/hooks" "${pkgdir}/etc/NetworkManager/conf.d" "${pkgdir}/etc/modprobe.d" "${pkgdir}/etc/fonts/conf.d"
+
+  # Clean fontconfig defaults: crisp subpixel AA, block ugly bitmap fonts (e.g. xorg-fonts-misc Helvetica),
+  # and map sans-serif / system-ui / Segoe UI / Arial / Roboto cleanly for Electron (Happ), Qt & browsers
+  cat > "${pkgdir}/etc/fonts/conf.d/60-choros-fonts.conf" <<'FONTCONF'
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<fontconfig>
+  <!-- Crisp font rendering & disable embedded bitmaps -->
+  <match target="font">
+    <edit name="antialias" mode="assign"><bool>true</bool></edit>
+    <edit name="hinting" mode="assign"><bool>true</bool></edit>
+    <edit name="hintstyle" mode="assign"><const>hintslight</const></edit>
+    <edit name="rgba" mode="assign"><const>rgb</const></edit>
+    <edit name="lcdfilter" mode="assign"><const>lcddefault</const></edit>
+    <edit name="embeddedbitmap" mode="assign"><bool>false</bool></edit>
+  </match>
+
+  <!-- Reject legacy bitmap fonts except bitmap color emoji (prevents ugly pixelated Helvetica/Times in Electron/Happ/browsers) -->
+  <selectfont>
+    <rejectfont>
+      <pattern>
+        <patelt name="outline"><bool>false</bool></patelt>
+        <patelt name="scalable"><bool>false</bool></patelt>
+      </pattern>
+    </rejectfont>
+  </selectfont>
+
+  <!-- Clean generic families (keep CJK as late fallback, never primary for Latin/Cyrillic) -->
+  <alias>
+    <family>sans-serif</family>
+    <prefer>
+      <family>Inter</family>
+      <family>Roboto</family>
+      <family>Noto Sans</family>
+      <family>Liberation Sans</family>
+      <family>DejaVu Sans</family>
+      <family>Noto Color Emoji</family>
+    </prefer>
+  </alias>
+  <alias>
+    <family>system-ui</family>
+    <prefer>
+      <family>Inter</family>
+      <family>Roboto</family>
+      <family>Noto Sans</family>
+      <family>DejaVu Sans</family>
+      <family>Noto Color Emoji</family>
+    </prefer>
+  </alias>
+  <alias>
+    <family>serif</family>
+    <prefer>
+      <family>Noto Serif</family>
+      <family>Liberation Serif</family>
+      <family>DejaVu Serif</family>
+      <family>Noto Color Emoji</family>
+    </prefer>
+  </alias>
+  <alias>
+    <family>monospace</family>
+    <prefer>
+      <family>JetBrainsMono Nerd Font</family>
+      <family>Liberation Mono</family>
+      <family>DejaVu Sans Mono</family>
+      <family>Noto Color Emoji</family>
+    </prefer>
+  </alias>
+
+  <!-- Common app/web font aliases (Windows/macOS UI fonts used by Electron, Happ, Steam, browsers) -->
+  <alias><family>Segoe UI</family><prefer><family>Inter</family><family>Roboto</family><family>Noto Sans</family></prefer></alias>
+  <alias><family>-apple-system</family><prefer><family>Inter</family><family>Roboto</family><family>Noto Sans</family></prefer></alias>
+  <alias><family>BlinkMacSystemFont</family><prefer><family>Inter</family><family>Roboto</family><family>Noto Sans</family></prefer></alias>
+  <alias><family>Helvetica</family><prefer><family>Inter</family><family>Liberation Sans</family><family>Noto Sans</family></prefer></alias>
+  <alias><family>Helvetica Neue</family><prefer><family>Inter</family><family>Liberation Sans</family><family>Noto Sans</family></prefer></alias>
+  <alias><family>Arial</family><prefer><family>Liberation Sans</family><family>Inter</family><family>Noto Sans</family></prefer></alias>
+</fontconfig>
+FONTCONF
 
   # Wi-Fi stability: disable aggressive powersaving & random MAC scan (fixes slow/dropping Wi-Fi & USB dongles)
   cat > "${pkgdir}/etc/NetworkManager/conf.d/20-choros-wifi.conf" <<'NMWIFI'

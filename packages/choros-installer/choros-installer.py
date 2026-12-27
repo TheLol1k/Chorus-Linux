@@ -622,7 +622,7 @@ BASE_PACKAGES = [
     "dolphin", "gparted", "gwenview", "vlc", "ark", "okular", "spectacle",
     "7zip", "unrar", "unzip", "zip", "fastfetch", "btop", "git", "curl", "wget",
     "sudo", "xdg-user-dirs", "noto-fonts", "noto-fonts-cjk", "noto-fonts-emoji",
-    "ttf-jetbrains-mono-nerd", "ttf-dejavu", "ttf-liberation", "inter-font"
+    "ttf-jetbrains-mono-nerd", "ttf-dejavu", "ttf-liberation", "ttf-roboto", "inter-font"
 ]
 
 

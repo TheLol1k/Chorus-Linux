@@ -58,6 +58,9 @@ post_upgrade() {
     udevadm control --reload-rules 2>/dev/null || true
     udevadm trigger --subsystem-match=usb 2>/dev/null || true
   fi
+  if command -v fc-cache >/dev/null 2>&1; then
+    fc-cache -f >/dev/null 2>&1 || true
+  fi
   if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet NetworkManager 2>/dev/null; then
     systemctl reload-or-restart NetworkManager 2>/dev/null || true
   fi
