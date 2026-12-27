@@ -52,6 +52,8 @@ choros-installer
 python
 python-pyqt6
 inter-font
+webkitgtk-6.0
+webkit2gtk-4.1
 
 # === Audio, Network & Filesystems ===
 networkmanager
