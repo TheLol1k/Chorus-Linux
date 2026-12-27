@@ -1,10 +1,17 @@
 pkgname=choros-settings
-pkgver=1.2.15
+pkgver=1.2.16
 pkgrel=1
 pkgdesc="ChorOS (Chorus Linux) post-install defaults, DE theming, default browser and CachyOS CPU repo optimizer"
 arch=('any')
 license=('MIT')
-depends=('bash' 'choros-welcome' 'webkitgtk-6.0' 'webkit2gtk-4.1' 'lib32-mesa' 'usb_modeswitch' 'iw' 'wireless-regdb' 'usbutils' 'ttf-roboto')
+depends=(
+  'bash' 'choros-welcome' 'webkitgtk-6.0' 'webkit2gtk-4.1' 'lib32-mesa'
+  'usb_modeswitch' 'iw' 'wireless-regdb' 'usbutils'
+  'noto-fonts' 'noto-fonts-emoji' 'unicode-emoji'
+  'ttf-roboto' 'ttf-roboto-mono' 'ttf-opensans' 'ttf-ubuntu-font-family'
+  'ttf-carlito' 'ttf-caladea' 'ttf-croscore' 'ttf-fira-code' 'ttf-cascadia-code'
+  'ttf-nerd-fonts-symbols' 'ttf-nerd-fonts-symbols-mono' 'otf-font-awesome' 'gnu-free-fonts'
+)
 install=choros-settings.install
 
 package() {
@@ -36,16 +43,31 @@ package() {
     </rejectfont>
   </selectfont>
 
-  <!-- Clean generic families (keep CJK as late fallback, never primary for Latin/Cyrillic) -->
+  <!-- Full color emoji mapping (maps Apple/Windows/Web emoji families to Noto Color Emoji) -->
+  <alias>
+    <family>emoji</family>
+    <prefer>
+      <family>Noto Color Emoji</family>
+    </prefer>
+  </alias>
+  <alias><family>Apple Color Emoji</family><prefer><family>Noto Color Emoji</family></prefer></alias>
+  <alias><family>Segoe UI Emoji</family><prefer><family>Noto Color Emoji</family></prefer></alias>
+  <alias><family>Segoe UI Symbol</family><prefer><family>Noto Color Emoji</family><family>Symbols Nerd Font</family></prefer></alias>
+  <alias><family>Twemoji</family><prefer><family>Noto Color Emoji</family></prefer></alias>
+
+  <!-- Clean generic families (keep CJK as late fallback, color emoji & Nerd symbols always available) -->
   <alias>
     <family>sans-serif</family>
     <prefer>
       <family>Inter</family>
       <family>Roboto</family>
+      <family>Open Sans</family>
       <family>Noto Sans</family>
+      <family>Arimo</family>
       <family>Liberation Sans</family>
       <family>DejaVu Sans</family>
       <family>Noto Color Emoji</family>
+      <family>Symbols Nerd Font</family>
     </prefer>
   </alias>
   <alias>
@@ -56,12 +78,14 @@ package() {
       <family>Noto Sans</family>
       <family>DejaVu Sans</family>
       <family>Noto Color Emoji</family>
+      <family>Symbols Nerd Font</family>
     </prefer>
   </alias>
   <alias>
     <family>serif</family>
     <prefer>
       <family>Noto Serif</family>
+      <family>Tinos</family>
       <family>Liberation Serif</family>
       <family>DejaVu Serif</family>
       <family>Noto Color Emoji</family>
@@ -71,19 +95,28 @@ package() {
     <family>monospace</family>
     <prefer>
       <family>JetBrainsMono Nerd Font</family>
+      <family>Cascadia Code</family>
+      <family>Fira Code</family>
+      <family>Roboto Mono</family>
+      <family>Cousine</family>
       <family>Liberation Mono</family>
       <family>DejaVu Sans Mono</family>
+      <family>Symbols Nerd Font Mono</family>
       <family>Noto Color Emoji</family>
     </prefer>
   </alias>
 
-  <!-- Common app/web font aliases (Windows/macOS UI fonts used by Electron, Happ, Steam, browsers) -->
-  <alias><family>Segoe UI</family><prefer><family>Inter</family><family>Roboto</family><family>Noto Sans</family></prefer></alias>
-  <alias><family>-apple-system</family><prefer><family>Inter</family><family>Roboto</family><family>Noto Sans</family></prefer></alias>
-  <alias><family>BlinkMacSystemFont</family><prefer><family>Inter</family><family>Roboto</family><family>Noto Sans</family></prefer></alias>
-  <alias><family>Helvetica</family><prefer><family>Inter</family><family>Liberation Sans</family><family>Noto Sans</family></prefer></alias>
-  <alias><family>Helvetica Neue</family><prefer><family>Inter</family><family>Liberation Sans</family><family>Noto Sans</family></prefer></alias>
-  <alias><family>Arial</family><prefer><family>Liberation Sans</family><family>Inter</family><family>Noto Sans</family></prefer></alias>
+  <!-- Common app/web/Office font aliases (Windows/macOS UI & MS Office metric-compatible fonts) -->
+  <alias><family>Segoe UI</family><prefer><family>Inter</family><family>Roboto</family><family>Noto Sans</family><family>Noto Color Emoji</family></prefer></alias>
+  <alias><family>-apple-system</family><prefer><family>Inter</family><family>Roboto</family><family>Noto Sans</family><family>Noto Color Emoji</family></prefer></alias>
+  <alias><family>BlinkMacSystemFont</family><prefer><family>Inter</family><family>Roboto</family><family>Noto Sans</family><family>Noto Color Emoji</family></prefer></alias>
+  <alias><family>Helvetica</family><prefer><family>Inter</family><family>Arimo</family><family>Liberation Sans</family><family>Noto Sans</family></prefer></alias>
+  <alias><family>Helvetica Neue</family><prefer><family>Inter</family><family>Arimo</family><family>Liberation Sans</family><family>Noto Sans</family></prefer></alias>
+  <alias><family>Arial</family><prefer><family>Arimo</family><family>Liberation Sans</family><family>Inter</family><family>Noto Sans</family></prefer></alias>
+  <alias><family>Calibri</family><prefer><family>Carlito</family><family>Inter</family><family>Noto Sans</family></prefer></alias>
+  <alias><family>Cambria</family><prefer><family>Caladea</family><family>Noto Serif</family></prefer></alias>
+  <alias><family>Times New Roman</family><prefer><family>Tinos</family><family>Liberation Serif</family><family>Noto Serif</family></prefer></alias>
+  <alias><family>Courier New</family><prefer><family>Cousine</family><family>Liberation Mono</family></prefer></alias>
 </fontconfig>
 FONTCONF
 

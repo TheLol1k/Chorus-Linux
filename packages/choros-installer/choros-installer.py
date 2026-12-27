@@ -622,8 +622,11 @@ BASE_PACKAGES = [
     "alacritty", "libnotify", "python", "nano", "vim", "mousepad", "kcalc", "kolourpaint",
     "dolphin", "gparted", "gwenview", "vlc", "ark", "okular", "spectacle",
     "7zip", "unrar", "unzip", "zip", "fastfetch", "btop", "git", "curl", "wget",
-    "sudo", "xdg-user-dirs", "noto-fonts", "noto-fonts-cjk", "noto-fonts-emoji",
-    "ttf-jetbrains-mono-nerd", "ttf-dejavu", "ttf-liberation", "ttf-roboto", "inter-font"
+    "sudo", "xdg-user-dirs", "noto-fonts", "noto-fonts-cjk", "noto-fonts-emoji", "noto-fonts-extra",
+    "unicode-emoji", "ttf-jetbrains-mono-nerd", "ttf-nerd-fonts-symbols", "ttf-nerd-fonts-symbols-mono",
+    "otf-font-awesome", "ttf-dejavu", "ttf-liberation", "ttf-roboto", "ttf-roboto-mono",
+    "ttf-opensans", "ttf-ubuntu-font-family", "ttf-fira-sans", "ttf-fira-code", "ttf-cascadia-code",
+    "ttf-carlito", "ttf-caladea", "ttf-croscore", "gnu-free-fonts", "inter-font"
 ]
 
 
