@@ -6,12 +6,13 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
-from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
-from PyQt6.QtGui import QPixmap, QIcon
+from PyQt6.QtCore import Qt, QThread, QTimer, QRectF, pyqtSignal
+from PyQt6.QtGui import QPixmap, QIcon, QPainter, QColor, QLinearGradient, QPen, QFont, QPainterPath
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QDialog, QWidget, QVBoxLayout, QHBoxLayout,
     QGridLayout, QLabel, QPushButton, QStackedWidget, QFrame, QLineEdit,
-    QComboBox, QCompleter, QCheckBox, QProgressBar, QPlainTextEdit, QMessageBox, QScrollArea, QSlider
+    QComboBox, QCompleter, QCheckBox, QProgressBar, QPlainTextEdit, QMessageBox,
+    QScrollArea, QSlider, QSpinBox
 )
 
 ASSETS_DIR = Path("/usr/share/choros/installer")
@@ -494,11 +495,11 @@ QCheckBox#subCheck::indicator:checked {
 QCheckBox#subCheck::indicator:checked:disabled {
     background-color: #164e63; border-color: #0e7490;
 }
-QLineEdit, QComboBox {
+QLineEdit, QComboBox, QSpinBox {
     background-color: #0b0f1a; color: #f8fafc; border: 1px solid #2a3959;
     border-radius: 10px; padding: 8px 12px; font-size: 13px;
 }
-QLineEdit:focus, QComboBox:focus { border-color: #00f5d4; }
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus { border-color: #00f5d4; }
 QComboBox QAbstractItemView {
     background-color: #0f1422; color: #f1f5f9;
     selection-background-color: #1d3557; selection-color: #00f5d4;
@@ -992,6 +993,186 @@ def detect_ram_gb():
     return 0.0
 
 
+class PartitionSplitBar(QWidget):
+    """Interactive visual disk bar: drag the divider directly on the bar to choose how much space ChorOS gets."""
+    valueChanged = pyqtSignal(int)
+
+    def __init__(self, left_label="Windows", left_color="#2563eb", left_color_dark="#1e3a8a", parent=None):
+        super().__init__(parent)
+        self.left_label = left_label
+        self.left_color = QColor(left_color)
+        self.left_color_dark = QColor(left_color_dark)
+        self.total_gb = 100.0
+        self.min_left_gb = 20.0
+        self.min_choros_gb = 20
+        self.max_choros_gb = 80
+        self.choros_gb = 40
+        self._dragging = False
+        self._hover_handle = False
+        self._enabled_bar = True
+        self.setMinimumHeight(60)
+        self.setMaximumHeight(64)
+        self.setMouseTracking(True)
+
+    def configure(self, total_gb, min_choros_gb, max_choros_gb, value_gb, min_left_gb=0.0, enabled=True):
+        self.total_gb = max(1.0, float(total_gb))
+        self.min_choros_gb = max(1, int(min_choros_gb))
+        self.max_choros_gb = max(self.min_choros_gb, int(max_choros_gb))
+        self.min_left_gb = max(0.0, min(self.total_gb, float(min_left_gb)))
+        self.choros_gb = max(self.min_choros_gb, min(self.max_choros_gb, int(value_gb)))
+        self._enabled_bar = bool(enabled)
+        self.setCursor(Qt.CursorShape.SizeHorCursor if self._enabled_bar else Qt.CursorShape.ArrowCursor)
+        self.update()
+
+    def setValue(self, val):
+        clamped = max(self.min_choros_gb, min(self.max_choros_gb, int(val)))
+        if clamped != self.choros_gb:
+            self.choros_gb = clamped
+            self.update()
+
+    def _split_x(self):
+        pad = 10.0
+        inner_w = max(1.0, self.width() - 2 * pad)
+        left_gb = max(0.0, self.total_gb - self.choros_gb)
+        frac = max(0.0, min(1.0, left_gb / self.total_gb))
+        return pad + frac * inner_w
+
+    def _update_from_x(self, x):
+        if not self._enabled_bar:
+            return
+        pad = 10.0
+        inner_w = max(1.0, self.width() - 2 * pad)
+        frac = max(0.0, min(1.0, (x - pad) / inner_w))
+        left_gb = frac * self.total_gb
+        new_choros = int(round(self.total_gb - left_gb))
+        new_choros = max(self.min_choros_gb, min(self.max_choros_gb, new_choros))
+        if new_choros != self.choros_gb:
+            self.choros_gb = new_choros
+            self.update()
+            self.valueChanged.emit(self.choros_gb)
+
+    def mousePressEvent(self, event):
+        if self._enabled_bar and event.button() == Qt.MouseButton.LeftButton:
+            self._dragging = True
+            self._update_from_x(event.position().x())
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self._enabled_bar:
+            x = event.position().x()
+            if self._dragging:
+                self._update_from_x(x)
+            else:
+                near = abs(x - self._split_x()) <= 16
+                if near != self._hover_handle:
+                    self._hover_handle = near
+                    self.update()
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if self._dragging:
+            self._dragging = False
+            self.update()
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w = float(self.width())
+        h = float(self.height())
+        pad_x = 10.0
+        bar_y = 6.0
+        bar_h = h - 12.0
+        bar_w = max(10.0, w - 2 * pad_x)
+        bar_rect = QRectF(pad_x, bar_y, bar_w, bar_h)
+
+        # Rounded clip for sleek bar
+        clip = QPainterPath()
+        clip.addRoundedRect(bar_rect, 11.0, 11.0)
+        p.save()
+        p.setClipPath(clip)
+
+        if not self._enabled_bar:
+            p.fillRect(bar_rect, QColor("#111827"))
+            p.restore()
+            p.setPen(QPen(QColor("#26334f"), 1.2))
+            p.drawRoundedRect(bar_rect, 11.0, 11.0)
+            p.setPen(QColor("#64748b"))
+            p.setFont(QFont("Inter", 10))
+            p.drawText(bar_rect, Qt.AlignmentFlag.AlignCenter, "Недоступно для выбранного раздела")
+            return
+
+        sx = self._split_x()
+        left_w = max(0.0, sx - pad_x)
+        right_w = max(0.0, (pad_x + bar_w) - sx)
+        left_gb = max(0.0, self.total_gb - self.choros_gb)
+
+        # Left segment (Windows or Remaining Unallocated)
+        if left_w > 0.5:
+            lg = QLinearGradient(pad_x, bar_y, pad_x + left_w, bar_y + bar_h)
+            lg.setColorAt(0.0, self.left_color_dark)
+            lg.setColorAt(1.0, self.left_color)
+            p.fillRect(QRectF(pad_x, bar_y, left_w, bar_h), lg)
+
+            # Protected/used Windows zone indicator on far left
+            if self.min_left_gb > 0.5:
+                used_w = min(left_w, (self.min_left_gb / self.total_gb) * bar_w)
+                p.fillRect(QRectF(pad_x, bar_y, used_w, bar_h), QColor(7, 11, 24, 95))
+                p.setPen(QPen(QColor(255, 255, 255, 45), 1.0, Qt.PenStyle.DashLine))
+                p.drawLine(int(pad_x + used_w), int(bar_y + 2), int(pad_x + used_w), int(bar_y + bar_h - 2))
+
+        # Right segment (ChorOS gradient)
+        if right_w > 0.5:
+            rg = QLinearGradient(sx, bar_y, pad_x + bar_w, bar_y)
+            rg.setColorAt(0.0, QColor("#00d4be"))
+            rg.setColorAt(1.0, QColor("#2ea8ff"))
+            p.fillRect(QRectF(sx, bar_y, right_w, bar_h), rg)
+            # Subtle 1 GB EFI accent strip on left edge of ChorOS block
+            efi_w = max(3.0, min(10.0, (1.0 / self.total_gb) * bar_w))
+            p.fillRect(QRectF(sx, bar_y, min(efi_w, right_w), bar_h), QColor(255, 255, 255, 65))
+
+        # Labels inside segments
+        f_bold = QFont("Inter", 10, QFont.Weight.Bold)
+        p.setFont(f_bold)
+        if left_w >= 86:
+            p.setPen(QColor("#f8fafc"))
+            txt_l = f"{self.left_label}: {left_gb:.0f} ГБ"
+            p.drawText(QRectF(pad_x + 10, bar_y, left_w - 22, bar_h), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, txt_l)
+        if right_w >= 86:
+            p.setPen(QColor("#06131f"))
+            txt_r = f"ChorOS: {self.choros_gb} ГБ"
+            p.drawText(QRectF(sx + 12, bar_y, right_w - 20, bar_h), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, txt_r)
+
+        p.restore()
+
+        # Outer border
+        p.setPen(QPen(QColor("#334155"), 1.2))
+        p.drawRoundedRect(bar_rect, 11.0, 11.0)
+
+        # Draggable glowing divider handle right on the bar
+        handle_w = 14.0
+        handle_h = bar_h + 6.0
+        hx = max(pad_x + 2.0, min(pad_x + bar_w - handle_w - 2.0, sx - handle_w / 2.0))
+        hy = bar_y - 3.0
+        h_rect = QRectF(hx, hy, handle_w, handle_h)
+        h_bg = QColor("#00f5d4") if (self._dragging or self._hover_handle) else QColor("#f8fafc")
+        p.setBrush(h_bg)
+        p.setPen(QPen(QColor("#070b18"), 1.8))
+        p.drawRoundedRect(h_rect, 6.0, 6.0)
+
+        # 3 vertical grip dots inside handle
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor("#070b18"))
+        cx = hx + handle_w / 2.0
+        cy = hy + handle_h / 2.0
+        for dy in (-7.0, 0.0, 7.0):
+            p.drawEllipse(QRectF(cx - 1.6, cy + dy - 1.6, 3.2, 3.2))
+
+
 class LanguagePickerDialog(QDialog):
     """Shown first when booting Live ISO so the user picks the language before the installer opens."""
     def __init__(self):
@@ -1310,8 +1491,12 @@ class InstallWorker(QThread):
                     sp = cfg.get("free_space")
                     if not sp:
                         raise RuntimeError("No unallocated free space selected.")
+                    alloc_gb = int(cfg.get("free_gb") or 0)
+                    use_end_b = sp["end_b"]
+                    if alloc_gb >= 16 and alloc_gb < int(sp["size_gb"]):
+                        use_end_b = min(sp["end_b"], sp["start_b"] + alloc_gb * (1024**3))
                     efi_part, root_part = self._create_dualboot_parts_in_gap(
-                        sp["disk"], sp["pttype"], sp["start_b"], sp["end_b"], is_efi
+                        sp["disk"], sp["pttype"], sp["start_b"], use_end_b, is_efi
                     )
                 elif submode == "shrink":
                     win_part = cfg.get("shrink_part")
@@ -1653,6 +1838,7 @@ class ChorosInstaller(QMainWindow):
             "part_mode": "erase",
             "dual_submode": "free",
             "free_space": None,
+            "free_gb": 40,
             "shrink_part": "",
             "shrink_gb": 40,
             "disk": "",
@@ -1983,28 +2169,46 @@ class ChorosInstaller(QMainWindow):
             sub_row.addWidget(b)
         df.addLayout(sub_row)
 
-        # Sub-panel 1: Unallocated free space (best & safest)
+        # Sub-panel 1: Unallocated free space (best & safest) with interactive split bar
         self.dual_free_box = QWidget()
         fl = QVBoxLayout(self.dual_free_box)
         fl.setContentsMargins(0, 4, 0, 0)
-        fl.setSpacing(6)
+        fl.setSpacing(8)
         self.lbl_free_hint = QLabel(
-            "Установщик сам создаст отдельный EFI-раздел (1 ГБ) и Btrfs-раздел для ChorOS в неразмеченной области. "
-            "Windows и её 100 МБ EFI не затрагиваются.",
+            "Перетяните бегунок прямо на полоске, чтобы выбрать, сколько свободного места выделить под ChorOS "
+            "(1 ГБ EFI + остальное под Btrfs). Windows и её 100 МБ EFI не затрагиваются.",
             objectName="stepSub"
         )
         self.lbl_free_hint.setWordWrap(True)
         fl.addWidget(self.lbl_free_hint)
         self.free_combo = QComboBox()
+        self.free_combo.currentIndexChanged.connect(self.on_free_space_changed)
         fl.addWidget(self.free_combo)
+
+        self.free_split_bar = PartitionSplitBar(left_label="Оставить свободным", left_color="#334155", left_color_dark="#1e293b")
+        self.free_split_bar.valueChanged.connect(self.on_free_size_changed)
+        fl.addWidget(self.free_split_bar)
+
+        free_ctrl = QHBoxLayout()
+        self.lbl_free_split = QLabel("", styleSheet="color:#00f5d4; font-weight:600; font-size:12px;")
+        self.free_spin = QSpinBox()
+        self.free_spin.setSuffix(" ГБ")
+        self.free_spin.setMinimum(16)
+        self.free_spin.setMaximum(4096)
+        self.free_spin.setFixedWidth(105)
+        self.free_spin.valueChanged.connect(self.on_free_size_changed)
+        free_ctrl.addWidget(self.lbl_free_split, 1)
+        free_ctrl.addWidget(QLabel("Под ChorOS:", objectName="stepSub"))
+        free_ctrl.addWidget(self.free_spin)
+        fl.addLayout(free_ctrl)
         df.addWidget(self.dual_free_box)
 
-        # Sub-panel 2: Auto-shrink Windows NTFS with live slider
+        # Sub-panel 2: Auto-shrink Windows NTFS with interactive draggable split bar
         self.dual_shrink_box = QWidget()
         sl = QVBoxLayout(self.dual_shrink_box)
         sl.setContentsMargins(0, 4, 0, 0)
         sl.setSpacing(8)
-        sl.addWidget(QLabel("Раздел Windows (NTFS) для безопасного сжатия:", objectName="stepSub"))
+        sl.addWidget(QLabel("Раздел Windows (NTFS) — перетяните разделитель на полоске, чтобы выделить место под ChorOS:", objectName="stepSub"))
         self.shrink_combo = QComboBox()
         self.shrink_combo.currentIndexChanged.connect(self.on_shrink_part_changed)
         sl.addWidget(self.shrink_combo)
@@ -2013,15 +2217,22 @@ class ChorosInstaller(QMainWindow):
         self.lbl_shrink_status.setWordWrap(True)
         sl.addWidget(self.lbl_shrink_status)
 
-        self.shrink_slider = QSlider(Qt.Orientation.Horizontal)
-        self.shrink_slider.setMinimum(20)
-        self.shrink_slider.setMaximum(100)
-        self.shrink_slider.setValue(40)
-        self.shrink_slider.valueChanged.connect(self.on_shrink_slider_changed)
-        sl.addWidget(self.shrink_slider)
+        self.shrink_split_bar = PartitionSplitBar(left_label="Windows", left_color="#2563eb", left_color_dark="#1e3a8a")
+        self.shrink_split_bar.valueChanged.connect(self.on_shrink_slider_changed)
+        sl.addWidget(self.shrink_split_bar)
 
+        shrink_ctrl = QHBoxLayout()
         self.lbl_shrink_split = QLabel("", styleSheet="color:#00f5d4; font-weight:600; font-size:12px;")
-        sl.addWidget(self.lbl_shrink_split)
+        self.shrink_spin = QSpinBox()
+        self.shrink_spin.setSuffix(" ГБ")
+        self.shrink_spin.setMinimum(20)
+        self.shrink_spin.setMaximum(4096)
+        self.shrink_spin.setFixedWidth(105)
+        self.shrink_spin.valueChanged.connect(self.on_shrink_slider_changed)
+        shrink_ctrl.addWidget(self.lbl_shrink_split, 1)
+        shrink_ctrl.addWidget(QLabel("Под ChorOS:", objectName="stepSub"))
+        shrink_ctrl.addWidget(self.shrink_spin)
+        sl.addLayout(shrink_ctrl)
         df.addWidget(self.dual_shrink_box)
 
         # Sub-panel 3: Manual partitions (with smart 100 MB Windows EFI protection)
@@ -2069,16 +2280,55 @@ class ChorosInstaller(QMainWindow):
         self.dual_free_box.setVisible(submode == "free")
         self.dual_shrink_box.setVisible(submode == "shrink")
         self.dual_manual_box.setVisible(submode == "manual")
-        if submode == "shrink":
+        if submode == "free":
+            self.on_free_space_changed()
+        elif submode == "shrink":
             self.on_shrink_part_changed()
         elif submode == "manual":
             self.update_manual_efi_hint()
+
+    def on_free_space_changed(self):
+        idx = self.free_combo.currentIndex()
+        sp = self.free_combo.itemData(idx) if idx >= 0 else None
+        if not sp:
+            self.free_split_bar.configure(100, 16, 100, 100, enabled=False)
+            self.free_spin.setEnabled(False)
+            self.lbl_free_split.setText("Нет свободной области ≥ 16 ГБ")
+            return
+        max_gb = max(16, int(sp["size_gb"]))
+        self.free_spin.setEnabled(True)
+        self.free_spin.blockSignals(True)
+        self.free_spin.setMinimum(16)
+        self.free_spin.setMaximum(max_gb)
+        self.free_spin.setValue(max_gb)
+        self.free_spin.blockSignals(False)
+        self.free_split_bar.configure(sp["size_gb"], 16, max_gb, max_gb, min_left_gb=0.0, enabled=True)
+        self.on_free_size_changed(max_gb)
+
+    def on_free_size_changed(self, val):
+        idx = self.free_combo.currentIndex()
+        sp = self.free_combo.itemData(idx) if idx >= 0 else None
+        if not sp:
+            return
+        max_gb = max(16, int(sp["size_gb"]))
+        val = max(16, min(max_gb, int(val)))
+        self.free_split_bar.setValue(val)
+        self.free_spin.blockSignals(True)
+        self.free_spin.setValue(val)
+        self.free_spin.blockSignals(False)
+        left_gb = max(0.0, sp["size_gb"] - val)
+        self.cfg["free_space"] = sp
+        self.cfg["free_gb"] = val
+        self.lbl_free_split.setText(
+            f"Останется свободным: ~{left_gb:.1f} ГБ   |   ChorOS: {val} ГБ (1 ГБ EFI + {val - 1} ГБ Btrfs)"
+        )
 
     def on_shrink_part_changed(self):
         idx = self.shrink_combo.currentIndex()
         pinfo = self.shrink_combo.itemData(idx) if idx >= 0 else None
         if not pinfo:
-            self.shrink_slider.setEnabled(False)
+            self.shrink_split_bar.configure(100, 20, 80, 40, enabled=False)
+            self.shrink_spin.setEnabled(False)
             self.lbl_shrink_status.setText("⚠ Не найдено разделов Windows (NTFS ≥ 18 ГБ). Выберите «Свободное место» или «Выбрать вручную».")
             self.lbl_shrink_status.setStyleSheet("color:#fbbf24;")
             self.lbl_shrink_split.setText("")
@@ -2090,7 +2340,8 @@ class ChorosInstaller(QMainWindow):
         probe = self._shrink_probes[dev]
         self._cur_shrink_probe = probe
         if not probe["ok"]:
-            self.shrink_slider.setEnabled(False)
+            self.shrink_split_bar.configure(pinfo["size_gb"], 20, 40, 20, enabled=False)
+            self.shrink_spin.setEnabled(False)
             hint = probe["error"]
             if probe.get("hibernated"):
                 hint += " — зайдите в Windows и нажмите «Перезагрузка» (не «Завершение работы»), чтобы отключить Fast Startup, либо сожмите диск C: в Управлении дисками Windows."
@@ -2100,13 +2351,15 @@ class ChorosInstaller(QMainWindow):
             return
         max_gb = max(20, probe["max_choros_gb"])
         default_gb = min(max_gb, max(32, max_gb // 2))
-        self.shrink_slider.setEnabled(True)
-        self.shrink_slider.blockSignals(True)
-        self.shrink_slider.setMinimum(20)
-        self.shrink_slider.setMaximum(max_gb)
-        self.shrink_slider.setValue(default_gb)
-        self.shrink_slider.blockSignals(False)
-        self.lbl_shrink_status.setText("✓ Раздел Windows можно безопасно сжать. Выберите, сколько ГБ выделить под ChorOS:")
+        min_win_gb = probe["min_win_b"] / (1024**3)
+        self.shrink_spin.setEnabled(True)
+        self.shrink_spin.blockSignals(True)
+        self.shrink_spin.setMinimum(20)
+        self.shrink_spin.setMaximum(max_gb)
+        self.shrink_spin.setValue(default_gb)
+        self.shrink_spin.blockSignals(False)
+        self.shrink_split_bar.configure(pinfo["size_gb"], 20, max_gb, default_gb, min_left_gb=min_win_gb, enabled=True)
+        self.lbl_shrink_status.setText("✓ Можно безопасно сжать Windows. Тяните разделитель на полоске (тёмная зона слева — файлы Windows):")
         self.lbl_shrink_status.setStyleSheet("color:#34d399;")
         self.on_shrink_slider_changed(default_gb)
 
@@ -2115,12 +2368,19 @@ class ChorosInstaller(QMainWindow):
         pinfo = self.shrink_combo.itemData(idx) if idx >= 0 else None
         if not pinfo:
             return
+        probe = getattr(self, "_cur_shrink_probe", None)
+        max_gb = max(20, probe["max_choros_gb"]) if (probe and probe.get("ok")) else 20
+        val = max(20, min(max_gb, int(val)))
+        self.shrink_split_bar.setValue(val)
+        self.shrink_spin.blockSignals(True)
+        self.shrink_spin.setValue(val)
+        self.shrink_spin.blockSignals(False)
         total_gb = pinfo["size_gb"]
         win_gb = max(0.0, total_gb - val)
         self.cfg["shrink_part"] = pinfo["dev"]
         self.cfg["shrink_gb"] = int(val)
         self.lbl_shrink_split.setText(
-            f"Windows останется: ~{win_gb:.1f} ГБ   |   ChorOS получит: {val} ГБ (1 ГБ EFI + {val - 1} ГБ Btrfs)"
+            f"Windows останется: ~{win_gb:.1f} ГБ   |   ChorOS: {val} ГБ (1 ГБ EFI + {val - 1} ГБ Btrfs)"
         )
 
     def update_manual_efi_hint(self):
@@ -2516,9 +2776,11 @@ class ChorosInstaller(QMainWindow):
         self.cfg["efi_part"] = self.efi_combo.currentData() or ""
         self.cfg["root_part"] = self.root_combo.currentData() or ""
         self.cfg["free_space"] = self.free_combo.currentData()
+        if self.cfg["free_space"]:
+            self.cfg["free_gb"] = int(self.free_spin.value())
         if self.shrink_combo.currentIndex() >= 0 and self.shrink_combo.currentData():
             self.cfg["shrink_part"] = self.shrink_combo.currentData()["dev"]
-            self.cfg["shrink_gb"] = int(self.shrink_slider.value())
+            self.cfg["shrink_gb"] = int(self.shrink_spin.value())
         self.cfg["username"] = self.in_user.text().strip()
         self.cfg["hostname"] = self.in_host.text().strip() or "choros-pc"
         self.cfg["password"] = self.in_pass.text()
@@ -2539,7 +2801,7 @@ class ChorosInstaller(QMainWindow):
             disk_txt = f"Erase {self.cfg['disk']} (1 GB EFI + Btrfs)"
         elif self.cfg.get("dual_submode") == "free" and self.cfg.get("free_space"):
             sp = self.cfg["free_space"]
-            disk_txt = f"Dual-boot (Free space): {sp['disk']} — {sp['size_gb']:.1f} GB (new 1 GB ChorOS EFI + Btrfs; Windows untouched)"
+            disk_txt = f"Dual-boot (Free space): {sp['disk']} — allocate {self.cfg.get('free_gb', int(sp['size_gb']))} GB of {sp['size_gb']:.1f} GB (new 1 GB ChorOS EFI + Btrfs; Windows untouched)"
         elif self.cfg.get("dual_submode") == "shrink":
             disk_txt = f"Dual-boot (Shrink Windows): {self.cfg['shrink_part']} -> allocate {self.cfg['shrink_gb']} GB for ChorOS (1 GB EFI + Btrfs)"
         else:
