@@ -59,11 +59,20 @@ STRINGS = {
         "hero_kicker": "CHOROS STORE · PACMAN & AUR",
         "hero_title": "Всё нужное — в один клик",
         "hero_sub": "Проверенные приложения из официальных репозиториев Arch, CachyOS и AUR без терминала.",
-        "cat_all": "Все",
+        "cat_useful": "Полезное",
+        "cat_all": "Все (A–Z)",
         "cat_games": "Игры",
         "cat_social": "Общение и медиа",
         "cat_vpn": "VPN и сеть",
         "cat_tools": "Инструменты",
+        "az_loading": "Загружаем каталог всех пакетов A–Z...",
+        "az_filter_placeholder": "Фильтр среди всех пакетов (имя или описание)...",
+        "az_repo_all": "Все репы",
+        "az_repo_installed": "Установленные",
+        "az_repo_not_installed": "Не установленные",
+        "az_load_more": "Показать ещё (+60)",
+        "az_showing": "ВСЕ ПАКЕТЫ A–Z · ПОКАЗАНО {shown} ИЗ {total}",
+        "section_featured": "Полезное · Рекомендуемые приложения",
         "install": "Установить",
         "remove": "Удалить",
         "open": "Открыть",
@@ -92,7 +101,6 @@ STRINGS = {
         "cancel": "Отмена",
         "preview_badge": "Превью",
         "filter_installed": "Фильтр по названию...",
-        "section_featured": "Рекомендуемые приложения",
     },
     "en": {
         "app_name": "ChorOS Store",
@@ -103,11 +111,20 @@ STRINGS = {
         "hero_kicker": "CHOROS STORE · PACMAN & AUR",
         "hero_title": "Everything you need, one click away",
         "hero_sub": "Curated apps from official Arch, CachyOS, ChorOS repositories and AUR powered by yay.",
-        "cat_all": "All",
+        "cat_useful": "Useful",
+        "cat_all": "All (A–Z)",
         "cat_games": "Gaming",
         "cat_social": "Social & Media",
         "cat_vpn": "VPN & Net",
         "cat_tools": "Tools",
+        "az_loading": "Loading full A–Z package catalog...",
+        "az_filter_placeholder": "Filter all packages (name or description)...",
+        "az_repo_all": "All repos",
+        "az_repo_installed": "Installed",
+        "az_repo_not_installed": "Not installed",
+        "az_load_more": "Load more (+60)",
+        "az_showing": "ALL PACKAGES A–Z · SHOWING {shown} OF {total}",
+        "section_featured": "Useful · Featured Apps",
         "install": "Install",
         "remove": "Remove",
         "open": "Open",
@@ -136,7 +153,6 @@ STRINGS = {
         "cancel": "Cancel",
         "preview_badge": "Preview",
         "filter_installed": "Filter by name...",
-        "section_featured": "Featured Apps",
     },
 }
 
@@ -400,6 +416,57 @@ window {
 }
 .cat-pill.active {
     background-color: #ffffff;
+    color: #08090c;
+    border-color: #ffffff;
+    font-weight: 700;
+}
+
+.az-bar-card {
+    background-color: rgba(255, 255, 255, 0.032);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    padding: 14px 16px;
+}
+
+.az-letter {
+    background-color: rgba(255, 255, 255, 0.04);
+    color: rgba(255, 255, 255, 0.68);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 7px;
+    padding: 3px 7px;
+    min-width: 24px;
+    min-height: 24px;
+    font-size: 11px;
+    font-weight: 700;
+    font-family: "JetBrainsMono Nerd Font", monospace;
+    transition: all 110ms ease;
+}
+.az-letter:hover {
+    background-color: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+}
+.az-letter.active {
+    background-color: #ffffff;
+    color: #08090c;
+    border-color: #ffffff;
+}
+
+.repo-pill {
+    background-color: rgba(255, 255, 255, 0.04);
+    color: rgba(255, 255, 255, 0.68);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 11.5px;
+    font-weight: 600;
+    transition: all 110ms ease;
+}
+.repo-pill:hover {
+    background-color: rgba(255, 255, 255, 0.10);
+    color: #ffffff;
+}
+.repo-pill.active {
+    background-color: rgba(255, 255, 255, 0.92);
     color: #08090c;
     border-color: #ffffff;
     font-weight: 700;
@@ -885,6 +952,72 @@ def search_pacman_and_aur(query: str) -> list[dict]:
     return results[:60]
 
 
+def load_all_repo_packages() -> list[dict]:
+    """Load all packages from all enabled pacman repos sorted strictly A -> Z (takes ~180 ms)."""
+    items = []
+    seen = set()
+    try:
+        out = subprocess.check_output(
+            ["pacman", "-Ss", ""],
+            text=True,
+            stderr=subprocess.DEVNULL,
+            env={**os.environ, "LC_ALL": "C"},
+        )
+        lines = out.splitlines()
+        i = 0
+        while i < len(lines):
+            hdr = lines[i]
+            if not hdr.startswith(" ") and "/" in hdr:
+                parts = hdr.split()
+                repo, pkg = parts[0].split("/", 1)
+                ver = parts[1] if len(parts) > 1 else ""
+                desc = lines[i + 1].strip() if (i + 1 < len(lines) and lines[i + 1].startswith(" ")) else ""
+                if pkg not in seen:
+                    feat = FEATURED_BY_PKG.get(pkg)
+                    repo_norm = "choros" if repo == "choros" else ("cachyos" if "cachyos" in repo else repo)
+                    repo_label = "ChorOS" if repo == "choros" else ("CachyOS" if "cachyos" in repo else repo)
+                    items.append({
+                        "pkg": pkg,
+                        "name": feat["name"] if feat else pkg,
+                        "version": ver,
+                        "repo": repo_label,
+                        "repo_key": repo_norm,
+                        "desc": feat["desc_ru"] if feat else desc,
+                        "desc_en": feat["desc_en"] if feat else desc,
+                        "votes": None,
+                        "icon": feat["icon"] if feat else "",
+                        "tint": feat.get("tint", "") if feat else "",
+                        "desktop": feat.get("desktop", "") if feat else "",
+                    })
+                    seen.add(pkg)
+                i += 2
+            else:
+                i += 1
+    except Exception:
+        pass
+
+    # Include curated AUR featured apps in the A-Z catalog too so users can find them there
+    for a in FEATURED_APPS:
+        if a["pkg"] not in seen:
+            items.append({
+                "pkg": a["pkg"],
+                "name": a["name"],
+                "version": "",
+                "repo": a["repo"],
+                "repo_key": "aur" if a["repo"] == "AUR" else "extra",
+                "desc": a["desc_ru"],
+                "desc_en": a["desc_en"],
+                "votes": None,
+                "icon": a["icon"],
+                "tint": a.get("tint", ""),
+                "desktop": a.get("desktop", ""),
+            })
+            seen.add(a["pkg"])
+
+    items.sort(key=lambda x: x["pkg"].lower())
+    return items
+
+
 def check_available_updates() -> list[tuple[str, str, str, str]]:
     """Return [(pkg, old_ver, new_ver, source)] via yay -Qu / checkupdates."""
     updates = []
@@ -918,7 +1051,14 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
         self.desktop_icons, self.desktop_files = build_desktop_icon_map()
         self.icon_theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
         self.current_tab = "explore"
-        self.current_cat = "all"
+        self.current_cat = "useful"
+        self.az_letter = "ALL"
+        self.az_repo = "all"
+        self.az_limit = 60
+        self._all_pkgs_cache: list[dict] | None = None
+        self._all_pkgs_loading = False
+        self._az_filtered: list[dict] = []
+        self._az_filter_timer_id = 0
         self.active_proc: subprocess.Popen | None = None
         self.busy = False
         self._search_timer_id = 0
@@ -1120,11 +1260,18 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
         hero.append(ht)
         hero.append(hs)
 
-        # Category filter pills
+        # Category filter pills ("Полезное" = curated showcase; "Все (A–Z)" = full catalog A-Z)
         cat_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         cat_row.set_margin_top(10)
         self.cat_btns: dict[str, Gtk.Button] = {}
-        for cid, key in (("all", "cat_all"), ("games", "cat_games"), ("social", "cat_social"), ("vpn", "cat_vpn"), ("tools", "cat_tools")):
+        for cid, key in (
+            ("useful", "cat_useful"),
+            ("all_az", "cat_all"),
+            ("games", "cat_games"),
+            ("social", "cat_social"),
+            ("vpn", "cat_vpn"),
+            ("tools", "cat_tools"),
+        ):
             b = Gtk.Button(label=self.t(key))
             b.add_css_class("cat-pill")
             b.connect("clicked", lambda _btn, c=cid: self.set_category(c))
@@ -1133,9 +1280,71 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
         hero.append(cat_row)
         box.append(hero)
 
-        sec = Gtk.Label(label=self.t("section_featured").upper(), xalign=0)
-        sec.add_css_class("section-lbl")
-        box.append(sec)
+        # A-Z Filter Panel (shown when "Все (A–Z)" is active)
+        self.az_filter_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.az_filter_box.add_css_class("az-bar-card")
+        self.az_filter_box.set_visible(False)
+
+        az_top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        repo_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        repo_row.set_valign(Gtk.Align.CENTER)
+        self.az_repo_btns: dict[str, Gtk.Button] = {}
+        for rk, rlbl in (
+            ("all", self.t("az_repo_all")),
+            ("choros", "ChorOS"),
+            ("cachyos", "CachyOS"),
+            ("extra", "extra"),
+            ("core", "core"),
+            ("multilib", "multilib"),
+            ("installed", self.t("az_repo_installed")),
+            ("not_installed", self.t("az_repo_not_installed")),
+        ):
+            rb = Gtk.Button(label=rlbl)
+            rb.add_css_class("repo-pill")
+            if rk == "all":
+                rb.add_css_class("active")
+            rb.connect("clicked", lambda _b, k=rk: self.set_az_repo(k))
+            repo_row.append(rb)
+            self.az_repo_btns[rk] = rb
+        az_top.append(repo_row)
+
+        self.az_search_entry = Gtk.SearchEntry()
+        self.az_search_entry.add_css_class("search-box")
+        self.az_search_entry.set_placeholder_text(self.t("az_filter_placeholder"))
+        self.az_search_entry.set_hexpand(True)
+        self.az_search_entry.set_valign(Gtk.Align.CENTER)
+        self.az_search_entry.connect("search-changed", self.on_az_filter_changed)
+        az_top.append(self.az_search_entry)
+        self.az_filter_box.append(az_top)
+
+        # Alphabet A-Z strip (wrapped nicely inside a FlowBox)
+        alpha_flow = Gtk.FlowBox()
+        alpha_flow.set_selection_mode(Gtk.SelectionMode.NONE)
+        alpha_flow.set_halign(Gtk.Align.START)
+        alpha_flow.set_valign(Gtk.Align.START)
+        alpha_flow.set_max_children_per_line(28)
+        alpha_flow.set_column_spacing(4)
+        alpha_flow.set_row_spacing(4)
+        self.az_letter_btns: dict[str, Gtk.Button] = {}
+        letters = [("ALL", "Все" if self.lang == "ru" else "All"), ("0-9", "0–9")] + [(chr(c), chr(c)) for c in range(ord("A"), ord("Z") + 1)]
+        for lk, llbl in letters:
+            lb = Gtk.Button(label=llbl)
+            lb.add_css_class("az-letter")
+            if lk == "ALL":
+                lb.add_css_class("active")
+            lb.connect("clicked", lambda _b, k=lk: self.set_az_letter(k))
+            alpha_flow.append(lb)
+            self.az_letter_btns[lk] = lb
+        self.az_filter_box.append(alpha_flow)
+        box.append(self.az_filter_box)
+
+        sec_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self.az_spinner = Gtk.Spinner()
+        self.lbl_explore_sec = Gtk.Label(label=self.t("section_featured").upper(), xalign=0)
+        self.lbl_explore_sec.add_css_class("section-lbl")
+        sec_row.append(self.az_spinner)
+        sec_row.append(self.lbl_explore_sec)
+        box.append(sec_row)
 
         # FlowBox pinned to START both vertically and horizontally so 1-2 cards NEVER stretch across the window!
         self.explore_flow = Gtk.FlowBox()
@@ -1149,6 +1358,14 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
         self.explore_flow.set_column_spacing(14)
         self.explore_flow.set_row_spacing(14)
         box.append(self.explore_flow)
+
+        self.btn_az_more = Gtk.Button(label=self.t("az_load_more"))
+        self.btn_az_more.add_css_class("btn-secondary")
+        self.btn_az_more.set_halign(Gtk.Align.CENTER)
+        self.btn_az_more.set_margin_top(6)
+        self.btn_az_more.set_visible(False)
+        self.btn_az_more.connect("clicked", self.on_az_load_more)
+        box.append(self.btn_az_more)
 
         return self._wrap_page(box)
 
@@ -1385,13 +1602,132 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
                 b.add_css_class("active")
             else:
                 b.remove_css_class("active")
+        is_az = cat == "all_az"
+        self.az_filter_box.set_visible(is_az)
+        if is_az:
+            self.az_limit = 60
+            if self._all_pkgs_cache is None:
+                self._load_all_pkgs_async()
+                return
         self._render_explore()
+
+    def _load_all_pkgs_async(self):
+        if self._all_pkgs_loading:
+            return
+        self._all_pkgs_loading = True
+        self._clear_container(self.explore_flow)
+        self.btn_az_more.set_visible(False)
+        self.az_spinner.start()
+        self.lbl_explore_sec.set_label(self.t("az_loading").upper())
+
+        def worker():
+            pkgs = load_all_repo_packages()
+            GLib.idle_add(self._on_all_pkgs_loaded, pkgs)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _on_all_pkgs_loaded(self, pkgs: list[dict]):
+        self._all_pkgs_loading = False
+        self._all_pkgs_cache = pkgs
+        self.az_spinner.stop()
+        if self.current_cat == "all_az":
+            self._render_explore()
+
+    def set_az_letter(self, letter: str):
+        self.az_letter = letter
+        self.az_limit = 60
+        for lk, b in self.az_letter_btns.items():
+            if lk == letter:
+                b.add_css_class("active")
+            else:
+                b.remove_css_class("active")
+        if self.current_cat == "all_az":
+            self._render_explore()
+
+    def set_az_repo(self, repo_key: str):
+        self.az_repo = repo_key
+        self.az_limit = 60
+        for rk, b in self.az_repo_btns.items():
+            if rk == repo_key:
+                b.add_css_class("active")
+            else:
+                b.remove_css_class("active")
+        if self.current_cat == "all_az":
+            self._render_explore()
+
+    def on_az_filter_changed(self, _entry):
+        if self._az_filter_timer_id:
+            GLib.source_remove(self._az_filter_timer_id)
+        self._az_filter_timer_id = GLib.timeout_add(160, self._apply_az_text_filter)
+
+    def _apply_az_text_filter(self) -> bool:
+        self._az_filter_timer_id = 0
+        self.az_limit = 60
+        if self.current_cat == "all_az":
+            self._render_explore()
+        return False
+
+    def on_az_load_more(self, _btn):
+        if self.current_cat != "all_az":
+            return
+        prev = self.az_limit
+        self.az_limit += 60
+        batch = self._az_filtered[prev : self.az_limit]
+        for item in batch:
+            self.explore_flow.append(self._make_app_card(item))
+        total = len(self._az_filtered)
+        shown = min(self.az_limit, total)
+        self.lbl_explore_sec.set_label(self.t("az_showing").format(shown=shown, total=total))
+        self.btn_az_more.set_visible(shown < total)
 
     def _render_explore(self):
         self._clear_container(self.explore_flow)
+        if self.current_cat == "all_az":
+            if self._all_pkgs_cache is None:
+                self._load_all_pkgs_async()
+                return
+            flt = self.az_search_entry.get_text().strip().lower()
+            letter = self.az_letter
+            rk = self.az_repo
+            matched = []
+            for it in self._all_pkgs_cache:
+                p_low = it["pkg"].lower()
+                if letter != "ALL":
+                    if letter == "0-9":
+                        if not (p_low and p_low[0].isdigit()):
+                            continue
+                    else:
+                        if not p_low.startswith(letter.lower()):
+                            continue
+                if rk == "installed":
+                    if it["pkg"] not in self.installed:
+                        continue
+                elif rk == "not_installed":
+                    if it["pkg"] in self.installed:
+                        continue
+                elif rk != "all":
+                    if it.get("repo_key") != rk:
+                        continue
+                if flt:
+                    if flt not in p_low and flt not in it.get("desc", "").lower() and flt not in it.get("name", "").lower():
+                        continue
+                matched.append(it)
+
+            self._az_filtered = matched
+            total = len(matched)
+            batch = matched[: self.az_limit]
+            for item in batch:
+                self.explore_flow.append(self._make_app_card(item))
+            self.lbl_explore_sec.set_label(self.t("az_showing").format(shown=len(batch), total=total))
+            self.btn_az_more.set_visible(len(batch) < total)
+            return
+
+        self.btn_az_more.set_visible(False)
+        shown = 0
         for app in FEATURED_APPS:
-            if self.current_cat != "all" and app["cat"] != self.current_cat:
+            if self.current_cat != "useful" and app["cat"] != self.current_cat:
                 continue
+            shown += 1
             item = {
                 "pkg": app["pkg"],
                 "name": app["name"],
@@ -1405,6 +1741,8 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
                 "version": self.installed.get(app["pkg"], ""),
             }
             self.explore_flow.append(self._make_app_card(item))
+        cat_lbl = self.cat_btns[self.current_cat].get_label() if self.current_cat in self.cat_btns else self.t("cat_useful")
+        self.lbl_explore_sec.set_label(f"{cat_lbl.upper()} · {shown}")
 
     def switch_tab(self, tab: str):
         self.current_tab = tab

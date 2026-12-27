@@ -1,5 +1,5 @@
 pkgname=choros-store
-pkgver=1.1.1
+pkgver=1.2.0
 pkgrel=1
 pkgdesc="ChorOS Store — native GTK4 graphical app store for Pacman & AUR (yay)"
 arch=('any')
