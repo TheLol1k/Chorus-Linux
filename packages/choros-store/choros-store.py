@@ -51,53 +51,56 @@ def detect_lang() -> str:
 STRINGS = {
     "ru": {
         "app_name": "ChorOS Store",
-        "search_placeholder": "Поиск приложений в Pacman и AUR...",
+        "search_placeholder": "Поиск приложений в Pacman и AUR...  (Ctrl+K)",
         "tab_explore": "Витрина",
         "tab_installed": "Установленные",
         "tab_updates": "Обновления",
-        "hero_title": "Популярные приложения",
-        "hero_sub": "Установка в один клик из официальных репозиториев Arch, CachyOS и AUR через yay.",
+        "hero_kicker": "CHOROS STORE · PACMAN & AUR",
+        "hero_title": "Всё нужное — в один клик",
+        "hero_sub": "Проверенные приложения из официальных репозиториев Arch, CachyOS и AUR без терминала.",
         "cat_all": "Все",
         "cat_games": "Игры",
-        "cat_social": "Общение",
+        "cat_social": "Общение и медиа",
         "cat_vpn": "VPN и сеть",
         "cat_tools": "Инструменты",
         "install": "Установить",
         "remove": "Удалить",
         "open": "Открыть",
         "installed_badge": "Установлено",
-        "searching": "Поиск в Pacman и AUR...",
+        "searching": "Ищем в Pacman и AUR...",
         "search_results": "Результаты поиска",
         "no_results": "Ничего не найдено. Попробуйте другой запрос.",
         "installed_title": "Установленные пакеты",
-        "installed_sub": "Приложения, установленные пользователем. Удаление очищает ненужные зависимости.",
-        "updates_title": "Доступные обновления",
-        "updates_sub": "Проверка пакетов системы (Pacman) и AUR через yay.",
+        "installed_sub": "Пакеты, установленные пользователем. Удаление автоматически очищает лишние зависимости.",
+        "updates_title": "Обновления системы",
+        "updates_sub": "Проверка пакетов Pacman и AUR через yay.",
         "update_all": "Обновить всё",
-        "check_updates": "Проверить снова",
-        "up_to_date": "Система полностью обновлена — новых пакетов нет.",
-        "checking_updates": "Проверяем обновления...",
+        "check_updates": "Проверить",
+        "up_to_date": "Система полностью актуальна — новых обновлений нет.",
+        "checking_updates": "Проверяем доступные обновления...",
         "busy_install": "Установка {pkg}...",
         "busy_remove": "Удаление {pkg}...",
         "busy_update": "Обновление системы (Pacman + AUR)...",
         "done_install": "✓ {pkg} успешно установлен",
         "done_remove": "✓ {pkg} удалён",
         "done_update": "✓ Все пакеты обновлены",
-        "err_op": "✗ Ошибка при выполнении операции (код {rc})",
+        "err_op": "✗ Ошибка операции (код {rc})",
         "show_log": "Лог",
         "hide_log": "Скрыть лог",
         "cancel": "Отмена",
-        "preview_badge": "Превью · без изменений системы",
-        "filter_installed": "Фильтр установленных...",
+        "preview_badge": "Превью",
+        "filter_installed": "Фильтр по названию...",
+        "section_featured": "Рекомендуемые приложения",
     },
     "en": {
         "app_name": "ChorOS Store",
-        "search_placeholder": "Search apps in Pacman & AUR...",
+        "search_placeholder": "Search apps in Pacman & AUR...  (Ctrl+K)",
         "tab_explore": "Explore",
         "tab_installed": "Installed",
         "tab_updates": "Updates",
-        "hero_title": "Featured Apps",
-        "hero_sub": "One-click installs from official Arch, CachyOS, ChorOS repos and AUR powered by yay.",
+        "hero_kicker": "CHOROS STORE · PACMAN & AUR",
+        "hero_title": "Everything you need, one click away",
+        "hero_sub": "Curated apps from official Arch, CachyOS, ChorOS repositories and AUR powered by yay.",
         "cat_all": "All",
         "cat_games": "Gaming",
         "cat_social": "Social & Media",
@@ -111,13 +114,13 @@ STRINGS = {
         "search_results": "Search Results",
         "no_results": "No matching packages found. Try another query.",
         "installed_title": "Installed Packages",
-        "installed_sub": "Explicitly installed apps. Removing cleans unused dependencies automatically.",
-        "updates_title": "Available Updates",
+        "installed_sub": "Explicitly installed packages. Removing cleans unused dependencies automatically.",
+        "updates_title": "System Updates",
         "updates_sub": "Checks both official Pacman repositories and AUR packages via yay.",
         "update_all": "Update All",
-        "check_updates": "Check Again",
+        "check_updates": "Refresh",
         "up_to_date": "Everything is up to date — no updates available.",
-        "checking_updates": "Checking for updates...",
+        "checking_updates": "Checking for available updates...",
         "busy_install": "Installing {pkg}...",
         "busy_remove": "Removing {pkg}...",
         "busy_update": "Updating system (Pacman + AUR)...",
@@ -128,8 +131,9 @@ STRINGS = {
         "show_log": "Log",
         "hide_log": "Hide Log",
         "cancel": "Cancel",
-        "preview_badge": "Preview · dry-run mode",
-        "filter_installed": "Filter installed packages...",
+        "preview_badge": "Preview",
+        "filter_installed": "Filter by name...",
+        "section_featured": "Featured Apps",
     },
 }
 
@@ -139,9 +143,10 @@ FEATURED_APPS = [
         "pkg": "discord",
         "name": "Discord",
         "icon": "discord",
+        "tint": "tint-indigo",
         "repo": "Official",
         "cat": "social",
-        "desc_ru": "Голосовой и текстовый мессенджер для общения и игр",
+        "desc_ru": "Голосовой и текстовый чат для общения, серверов и игр",
         "desc_en": "All-in-one voice, video and text chat for communities & gaming",
         "desktop": "discord.desktop",
     },
@@ -149,19 +154,21 @@ FEATURED_APPS = [
         "pkg": "telegram-desktop",
         "name": "Telegram",
         "icon": "telegram",
+        "tint": "tint-sky",
         "repo": "Official",
         "cat": "social",
-        "desc_ru": "Быстрый мессенджер с облачной синхронизацией и мини-приложениями",
-        "desc_en": "Fast cloud messenger with channels, bots and mini apps",
+        "desc_ru": "Быстрый мессенджер с каналами, звонками и мини-приложениями",
+        "desc_en": "Fast cloud messenger with channels, calls and mini apps",
         "desktop": "org.telegram.desktop.desktop",
     },
     {
         "pkg": "firefox",
         "name": "Firefox",
         "icon": "firefox",
+        "tint": "tint-orange",
         "repo": "Official",
         "cat": "social",
-        "desc_ru": "Открытый и быстрый веб-браузер от Mozilla",
+        "desc_ru": "Быстрый и приватный открытый веб-браузер от Mozilla",
         "desc_en": "Fast, private and open-source web browser by Mozilla",
         "desktop": "firefox.desktop",
     },
@@ -169,19 +176,21 @@ FEATURED_APPS = [
         "pkg": "steam",
         "name": "Steam",
         "icon": "steam",
+        "tint": "tint-blue",
         "repo": "Official",
         "cat": "games",
-        "desc_ru": "Крупнейшая игровая платформа с поддержкой Proton для Windows-игр",
-        "desc_en": "PC gaming platform with Proton support for Windows games",
+        "desc_ru": "Игровая платформа Valve с поддержкой Proton для Windows-игр",
+        "desc_en": "Valve's PC gaming platform with Proton support for Windows games",
         "desktop": "steam.desktop",
     },
     {
         "pkg": "spotify-launcher",
         "name": "Spotify",
         "icon": "spotify",
+        "tint": "tint-green",
         "repo": "Official",
         "cat": "social",
-        "desc_ru": "Стриминг музыки, плейлистов и подкастов",
+        "desc_ru": "Музыка, плейлисты и подкасты в одном клиенте",
         "desc_en": "Music, playlists and podcasts streaming client",
         "desktop": "spotify-launcher.desktop",
     },
@@ -189,9 +198,10 @@ FEATURED_APPS = [
         "pkg": "prismlauncher",
         "name": "Prism Launcher",
         "icon": "prismlauncher",
+        "tint": "tint-teal",
         "repo": "Official",
         "cat": "games",
-        "desc_ru": "Удобный лаунчер Minecraft с поддержкой модов, сборок и версий",
+        "desc_ru": "Лучший лаунчер Minecraft с поддержкой модов, сборок и версий",
         "desc_en": "Custom Minecraft launcher with modpacks & multi-instance support",
         "desktop": "org.prismlauncher.PrismLauncher.desktop",
     },
@@ -199,9 +209,10 @@ FEATURED_APPS = [
         "pkg": "hiddify-desktop-bin",
         "name": "Hiddify",
         "icon": "hiddify",
+        "tint": "tint-cyan",
         "repo": "AUR",
         "cat": "vpn",
-        "desc_ru": "Мультиплатформенный VPN/прокси-клиент на базе Sing-box и Xray",
+        "desc_ru": "Универсальный VPN и прокси-клиент на Sing-box и Xray",
         "desc_en": "Multi-platform auto-proxy & VPN client powered by Sing-box / Xray",
         "desktop": "hiddify.desktop",
     },
@@ -209,6 +220,7 @@ FEATURED_APPS = [
         "pkg": "wine",
         "name": "Wine",
         "icon": "wine",
+        "tint": "tint-rose",
         "repo": "Official",
         "cat": "tools",
         "desc_ru": "Прослойка для запуска Windows-программ (.exe и .bat) на Linux",
@@ -219,6 +231,7 @@ FEATURED_APPS = [
         "pkg": "happ-desktop-bin",
         "name": "Happ",
         "icon": "happ",
+        "tint": "tint-mono",
         "repo": "AUR",
         "cat": "vpn",
         "desc_ru": "Современный GUI-клиент для Xray-core с режимом TUN и VPN",
@@ -229,6 +242,7 @@ FEATURED_APPS = [
         "pkg": "portproton",
         "name": "PortProton",
         "icon": "portproton",
+        "tint": "tint-violet",
         "repo": "AUR",
         "cat": "games",
         "desc_ru": "Запуск Windows-игр и лаунчеров в один клик через Proton и Wine",
@@ -239,9 +253,10 @@ FEATURED_APPS = [
         "pkg": "bottles",
         "name": "Bottles",
         "icon": "bottles",
+        "tint": "tint-amber",
         "repo": "AUR",
         "cat": "tools",
-        "desc_ru": "Удобный менеджер изолированных окружений Wine/Proton для софта и игр",
+        "desc_ru": "Удобный менеджер изолированных окружений Wine/Proton для софта",
         "desc_en": "Manage isolated Wine & Proton environments for Windows apps",
         "desktop": "com.usebottles.bottles.desktop",
     },
@@ -251,221 +266,285 @@ FEATURED_BY_PKG = {a["pkg"]: a for a in FEATURED_APPS}
 
 CSS = """
 window {
-    background-color: #090a0d;
+    background-color: #08090c;
+    background-image: radial-gradient(circle at 18% 0%, rgba(255, 255, 255, 0.045) 0%, transparent 45%),
+                      radial-gradient(circle at 86% 12%, rgba(148, 163, 184, 0.04) 0%, transparent 40%);
     color: #f3f4f6;
     font-family: "Inter", "Roboto", "Noto Sans", sans-serif;
 }
 
 .topbar {
-    background-color: rgba(14, 16, 21, 0.94);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    padding: 12px 22px;
+    background-color: rgba(12, 14, 19, 0.92);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.075);
+    padding: 12px 24px;
+}
+
+.brand-pill {
+    padding: 2px 4px;
 }
 
 .brand-title {
-    font-size: 16px;
+    font-size: 15.5px;
     font-weight: 800;
-    letter-spacing: -0.3px;
+    letter-spacing: -0.35px;
     color: #ffffff;
 }
 
 .brand-sub {
-    font-size: 11px;
+    font-size: 10.5px;
     font-family: "JetBrainsMono Nerd Font", monospace;
-    color: rgba(255, 255, 255, 0.48);
+    color: rgba(255, 255, 255, 0.44);
 }
 
 .search-box {
-    background-color: #13161e;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 14px;
-    padding: 4px 12px;
+    background-color: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    border-radius: 12px;
+    padding: 3px 12px;
     min-height: 36px;
     color: #ffffff;
-    font-size: 13.5px;
-    transition: border-color 140ms ease, background-color 140ms ease;
+    font-size: 13px;
+    transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+.search-box:hover {
+    background-color: rgba(255, 255, 255, 0.065);
+    border-color: rgba(255, 255, 255, 0.18);
 }
 .search-box:focus-within {
-    background-color: #171b24;
+    background-color: rgba(255, 255, 255, 0.08);
     border-color: rgba(255, 255, 255, 0.55);
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.07);
+}
+
+.nav-track {
+    background-color: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 3px;
 }
 
 .nav-pill {
     background-color: transparent;
-    color: rgba(255, 255, 255, 0.65);
-    border: 1px solid transparent;
-    border-radius: 10px;
-    padding: 7px 14px;
-    font-size: 13px;
+    color: rgba(255, 255, 255, 0.62);
+    border: none;
+    border-radius: 9px;
+    padding: 6px 13px;
+    font-size: 12.5px;
     font-weight: 600;
     transition: all 140ms ease;
 }
 .nav-pill:hover {
-    background-color: rgba(255, 255, 255, 0.07);
+    background-color: rgba(255, 255, 255, 0.06);
     color: #ffffff;
 }
 .nav-pill.active {
     background-color: #ffffff;
-    color: #090a0d;
+    color: #08090c;
     font-weight: 700;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.hero-card {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.065) 0%, rgba(255, 255, 255, 0.018) 55%, rgba(255, 255, 255, 0.035) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-top-color: rgba(255, 255, 255, 0.16);
+    border-radius: 20px;
+    padding: 22px 26px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+}
+
+.hero-kicker {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    font-family: "JetBrainsMono Nerd Font", monospace;
+    color: rgba(255, 255, 255, 0.52);
+}
+
+.hero-title {
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    color: #ffffff;
+}
+
+.hero-sub {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.62);
+}
+
+.section-lbl {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    color: rgba(255, 255, 255, 0.50);
 }
 
 .cat-pill {
-    background-color: rgba(255, 255, 255, 0.04);
+    background-color: rgba(255, 255, 255, 0.045);
     color: rgba(255, 255, 255, 0.72);
     border: 1px solid rgba(255, 255, 255, 0.09);
     border-radius: 999px;
     padding: 6px 14px;
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 600;
     transition: all 130ms ease;
 }
 .cat-pill:hover {
     background-color: rgba(255, 255, 255, 0.10);
     color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.20);
 }
 .cat-pill.active {
-    background-color: #f3f4f6;
-    color: #0a0b0e;
-    border-color: #f3f4f6;
+    background-color: #ffffff;
+    color: #08090c;
+    border-color: #ffffff;
     font-weight: 700;
 }
 
-.hero-card {
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.015) 100%);
-    border: 1px solid rgba(255, 255, 255, 0.09);
-    border-radius: 18px;
-    padding: 20px 24px;
-}
-.hero-title {
-    font-size: 23px;
-    font-weight: 800;
-    letter-spacing: -0.4px;
-    color: #ffffff;
-}
-.hero-sub {
-    font-size: 13px;
-    color: rgba(255, 255, 255, 0.62);
-}
-
 .app-card {
-    background-color: #11141b;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: linear-gradient(180deg, #13161e 0%, #0f1218 100%);
+    border: 1px solid rgba(255, 255, 255, 0.075);
+    border-top-color: rgba(255, 255, 255, 0.13);
     border-radius: 16px;
     padding: 16px;
-    transition: border-color 150ms ease, background-color 150ms ease;
+    min-height: 132px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24);
+    transition: all 160ms ease;
 }
 .app-card:hover {
-    background-color: #161a24;
+    background: linear-gradient(180deg, #181c27 0%, #131720 100%);
     border-color: rgba(255, 255, 255, 0.22);
+    border-top-color: rgba(255, 255, 255, 0.30);
+    box-shadow: 0 12px 26px rgba(0, 0, 0, 0.42);
 }
 
 .icon-tile {
-    background-color: #191d28;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background-color: rgba(255, 255, 255, 0.055);
+    border: 1px solid rgba(255, 255, 255, 0.10);
     border-radius: 14px;
-    min-width: 58px;
-    min-height: 58px;
+    min-width: 56px;
+    min-height: 56px;
 }
 
+.tint-indigo { background-color: rgba(88, 101, 242, 0.15); border-color: rgba(88, 101, 242, 0.28); }
+.tint-sky    { background-color: rgba(38, 165, 228, 0.15); border-color: rgba(38, 165, 228, 0.28); }
+.tint-orange { background-color: rgba(255, 113, 57, 0.15); border-color: rgba(255, 113, 57, 0.28); }
+.tint-blue   { background-color: rgba(102, 192, 244, 0.14); border-color: rgba(102, 192, 244, 0.26); }
+.tint-green  { background-color: rgba(29, 185, 84, 0.15); border-color: rgba(29, 185, 84, 0.28); }
+.tint-teal   { background-color: rgba(45, 212, 191, 0.14); border-color: rgba(45, 212, 191, 0.26); }
+.tint-cyan   { background-color: rgba(34, 211, 238, 0.14); border-color: rgba(34, 211, 238, 0.26); }
+.tint-rose   { background-color: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.26); }
+.tint-violet { background-color: rgba(168, 85, 247, 0.15); border-color: rgba(168, 85, 247, 0.28); }
+.tint-amber  { background-color: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.26); }
+.tint-mono   { background-color: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.18); }
+
 .monogram-lbl {
-    font-size: 20px;
+    font-size: 19px;
     font-weight: 800;
-    color: rgba(255, 255, 255, 0.85);
+    color: rgba(255, 255, 255, 0.86);
     font-family: "JetBrainsMono Nerd Font", monospace;
 }
 
 .app-title {
     font-size: 15px;
     font-weight: 700;
+    letter-spacing: -0.2px;
     color: #ffffff;
 }
 
 .app-desc {
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.58);
+    line-height: 1.35;
+    color: rgba(255, 255, 255, 0.56);
 }
 
 .app-pkg {
-    font-size: 11px;
+    font-size: 10.5px;
     font-family: "JetBrainsMono Nerd Font", monospace;
-    color: rgba(255, 255, 255, 0.42);
+    color: rgba(255, 255, 255, 0.38);
 }
 
 .badge-official {
-    background-color: rgba(255, 255, 255, 0.09);
-    color: rgba(255, 255, 255, 0.84);
+    background-color: rgba(255, 255, 255, 0.075);
+    color: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.09);
     border-radius: 6px;
     padding: 2px 7px;
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 700;
     font-family: "JetBrainsMono Nerd Font", monospace;
 }
 
 .badge-aur {
-    background-color: rgba(56, 189, 248, 0.14);
+    background-color: rgba(56, 189, 248, 0.12);
     color: #7dd3fc;
     border: 1px solid rgba(56, 189, 248, 0.22);
     border-radius: 6px;
     padding: 2px 7px;
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 700;
     font-family: "JetBrainsMono Nerd Font", monospace;
 }
 
 .badge-installed {
-    background-color: rgba(52, 211, 153, 0.14);
+    background-color: rgba(52, 211, 153, 0.12);
     color: #6ee7b7;
-    border: 1px solid rgba(52, 211, 153, 0.24);
-    border-radius: 6px;
-    padding: 2px 7px;
+    border: 1px solid rgba(52, 211, 153, 0.22);
+    border-radius: 7px;
+    padding: 3px 8px;
     font-size: 10.5px;
     font-weight: 700;
 }
 
 .btn-install {
     background-color: #ffffff;
-    color: #090a0d;
+    color: #08090c;
     border: none;
     border-radius: 10px;
     padding: 6px 16px;
     font-size: 12.5px;
     font-weight: 700;
     min-height: 30px;
-    transition: background-color 120ms ease;
+    box-shadow: 0 2px 8px rgba(255, 255, 255, 0.08);
+    transition: all 120ms ease;
 }
 .btn-install:hover {
-    background-color: #e2e8f0;
+    background-color: #e5e7eb;
+    box-shadow: 0 4px 12px rgba(255, 255, 255, 0.14);
 }
 .btn-install:disabled {
     background-color: rgba(255, 255, 255, 0.14);
     color: rgba(255, 255, 255, 0.40);
+    box-shadow: none;
 }
 
 .btn-remove {
-    background-color: rgba(244, 63, 94, 0.14);
+    background-color: rgba(244, 63, 94, 0.12);
     color: #fda4af;
-    border: 1px solid rgba(244, 63, 94, 0.28);
+    border: 1px solid rgba(244, 63, 94, 0.26);
     border-radius: 10px;
     padding: 6px 14px;
     font-size: 12.5px;
     font-weight: 600;
     min-height: 30px;
+    transition: all 120ms ease;
 }
 .btn-remove:hover {
-    background-color: rgba(244, 63, 94, 0.25);
+    background-color: rgba(244, 63, 94, 0.24);
     color: #ffffff;
 }
 
 .btn-secondary {
     background-color: rgba(255, 255, 255, 0.06);
     color: rgba(255, 255, 255, 0.88);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.11);
     border-radius: 10px;
     padding: 6px 14px;
     font-size: 12.5px;
     font-weight: 600;
     min-height: 30px;
+    transition: all 120ms ease;
 }
 .btn-secondary:hover {
     background-color: rgba(255, 255, 255, 0.13);
@@ -473,24 +552,25 @@ window {
 }
 
 .list-row-card {
-    background-color: #11141b;
+    background: linear-gradient(180deg, #13161e 0%, #101219 100%);
     border: 1px solid rgba(255, 255, 255, 0.07);
     border-radius: 14px;
     padding: 12px 16px;
+    transition: border-color 140ms ease, background-color 140ms ease;
 }
 .list-row-card:hover {
-    background-color: #161a24;
-    border-color: rgba(255, 255, 255, 0.16);
+    background: #171b26;
+    border-color: rgba(255, 255, 255, 0.18);
 }
 
 .op-drawer {
-    background-color: #11141c;
+    background-color: rgba(16, 18, 25, 0.98);
     border-top: 1px solid rgba(255, 255, 255, 0.12);
-    padding: 12px 22px;
+    padding: 12px 24px;
 }
 
 .op-log {
-    background-color: #08090c;
+    background-color: #07080b;
     color: #cbd5e1;
     font-family: "JetBrainsMono Nerd Font", monospace;
     font-size: 11.5px;
@@ -500,13 +580,24 @@ window {
 }
 
 .preview-pill {
-    background-color: rgba(251, 191, 36, 0.15);
+    background-color: rgba(251, 191, 36, 0.13);
     color: #fde68a;
-    border: 1px solid rgba(251, 191, 36, 0.30);
+    border: 1px solid rgba(251, 191, 36, 0.28);
     border-radius: 8px;
     padding: 3px 9px;
     font-size: 11px;
     font-weight: 600;
+}
+
+progressbar trough {
+    background-color: rgba(255, 255, 255, 0.08);
+    border-radius: 999px;
+    min-height: 6px;
+}
+progressbar progress {
+    background-color: #ffffff;
+    border-radius: 999px;
+    min-height: 6px;
 }
 
 flowboxchild {
@@ -568,12 +659,25 @@ def build_desktop_icon_map() -> tuple[dict[str, str], dict[str, Path]]:
     return icon_map, desktop_map
 
 
-def make_icon_widget(pkg: str, display_name: str, icon_key: str, icon_theme: Gtk.IconTheme, desktop_icons: dict[str, str], size: int = 38) -> Gtk.Widget:
+def make_icon_widget(
+    pkg: str,
+    display_name: str,
+    icon_key: str,
+    icon_theme: Gtk.IconTheme,
+    desktop_icons: dict[str, str],
+    size: int = 36,
+    tint_cls: str = "",
+) -> Gtk.Widget:
     """Create a sleek rounded icon tile using bundled icon -> system icon theme -> monogram fallback."""
     tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
     tile.add_css_class("icon-tile")
-    tile.set_halign(Gtk.Align.CENTER)
-    tile.set_valign(Gtk.Align.CENTER)
+    if tint_cls:
+        tile.add_css_class(tint_cls)
+    tile.set_size_request(56, 56)
+    tile.set_halign(Gtk.Align.START)
+    tile.set_valign(Gtk.Align.START)
+    tile.set_hexpand(False)
+    tile.set_vexpand(False)
 
     # 1. Bundled crisp official icon (SVG/PNG)
     bundled = find_bundled_icon(icon_key)
@@ -618,7 +722,7 @@ def make_icon_widget(pkg: str, display_name: str, icon_key: str, icon_theme: Gtk
             tile.append(img)
             return tile
 
-    # 3. Clean monochrome monogram fallback (never shows broken missing-image icon)
+    # 3. Clean monochrome monogram fallback
     letters = "".join(w[0] for w in re.split(r"[\s\-_]+", display_name or pkg) if w)[:2].upper() or "A"
     lbl = Gtk.Label(label=letters)
     lbl.add_css_class("monogram-lbl")
@@ -646,7 +750,9 @@ def query_installed_packages() -> dict[str, str]:
 def query_explicit_packages() -> list[tuple[str, str, str]]:
     """Return [(pkg, ver, desc)] for explicitly installed packages."""
     try:
-        out = subprocess.check_output(["pacman", "-Qei"], text=True, stderr=subprocess.DEVNULL, env={**os.environ, "LC_ALL": "C"})
+        out = subprocess.check_output(
+            ["pacman", "-Qei"], text=True, stderr=subprocess.DEVNULL, env={**os.environ, "LC_ALL": "C"}
+        )
         items = []
         name = ver = desc = ""
         for line in out.splitlines():
@@ -687,6 +793,7 @@ def search_pacman_and_aur(query: str) -> list[dict]:
                 "desc_en": a["desc_en"],
                 "votes": None,
                 "icon": a["icon"],
+                "tint": a.get("tint", ""),
                 "desktop": a.get("desktop", ""),
                 "score": 1000,
             })
@@ -719,6 +826,7 @@ def search_pacman_and_aur(query: str) -> list[dict]:
                         "desc_en": desc,
                         "votes": None,
                         "icon": "",
+                        "tint": "",
                         "desktop": "",
                         "score": exact + 150,
                     })
@@ -729,10 +837,10 @@ def search_pacman_and_aur(query: str) -> list[dict]:
     except Exception:
         pass
 
-    # 3. AUR RPC v5 search (sorted by exact match, -bin preference, popularity & votes)
+    # 3. AUR RPC v5 search
     try:
         url = "https://aur.archlinux.org/rpc/v5/search/" + urllib.parse.quote(q)
-        req = urllib.request.Request(url, headers={"User-Agent": "ChorOS-Store/1.0"})
+        req = urllib.request.Request(url, headers={"User-Agent": "ChorOS-Store/1.1"})
         with urllib.request.urlopen(req, timeout=6) as resp:
             data = json.loads(resp.read().decode("utf-8", errors="ignore"))
         aur_items = data.get("results", [])
@@ -762,6 +870,7 @@ def search_pacman_and_aur(query: str) -> list[dict]:
                 "desc_en": r.get("Description") or "",
                 "votes": votes,
                 "icon": "",
+                "tint": "",
                 "desktop": "",
                 "score": bonus + min(100, int(pop * 20)) + min(80, votes // 2),
             })
@@ -815,17 +924,28 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
         self._explicit_cache: list[tuple[str, str, str]] = []
 
         self.set_title(self.t("app_name"))
-        self.set_default_size(1160, 760)
-        self.set_size_request(860, 580)
+        self.set_default_size(1140, 740)
+        self.set_size_request(860, 560)
+
+        # Keyboard shortcuts: Ctrl+K / Ctrl+F focuses search, Escape clears search
+        key_ctrl = Gtk.EventControllerKey()
+        key_ctrl.connect("key-pressed", self._on_key_pressed)
+        self.add_controller(key_ctrl)
 
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
 
-        # === TOP HEADER BAR WITH SEARCH ===
-        topbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
-        topbar.add_css_class("topbar")
+        # === TOP HEADER BAR (clamped so elements never stretch across ultrawide displays) ===
+        topbar_wrap = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        topbar_wrap.add_css_class("topbar")
+        topbar_clamp = Adw.Clamp()
+        topbar_clamp.set_maximum_size(1200)
+        topbar_clamp.set_tightening_threshold(900)
+
+        topbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=18)
 
         # Brand
         brand = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        brand.add_css_class("brand-pill")
         brand.set_valign(Gtk.Align.CENTER)
         for lp in LOGO_PATHS:
             if lp.is_file():
@@ -836,21 +956,24 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
         btxt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         bt1 = Gtk.Label(label="ChorOS Store", xalign=0)
         bt1.add_css_class("brand-title")
-        bt2 = Gtk.Label(label="pacman · AUR (yay)", xalign=0)
+        bt2 = Gtk.Label(label="pacman · AUR", xalign=0)
         bt2.add_css_class("brand-sub")
         btxt.append(bt1)
         btxt.append(bt2)
         brand.append(btxt)
         topbar.append(brand)
 
-        # Top Search Entry
+        # Centered bounded Search Entry
+        search_clamp = Adw.Clamp()
+        search_clamp.set_maximum_size(460)
+        search_clamp.set_hexpand(True)
+        search_clamp.set_valign(Gtk.Align.CENTER)
         self.search_entry = Gtk.SearchEntry()
         self.search_entry.add_css_class("search-box")
         self.search_entry.set_placeholder_text(self.t("search_placeholder"))
-        self.search_entry.set_hexpand(True)
-        self.search_entry.set_valign(Gtk.Align.CENTER)
         self.search_entry.connect("search-changed", self.on_search_changed)
-        topbar.append(self.search_entry)
+        search_clamp.set_child(self.search_entry)
+        topbar.append(search_clamp)
 
         if self.dry_run:
             prev_lbl = Gtk.Label(label=self.t("preview_badge"))
@@ -858,18 +981,22 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
             prev_lbl.set_valign(Gtk.Align.CENTER)
             topbar.append(prev_lbl)
 
-        # Navigation Tabs
-        nav = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        nav.set_valign(Gtk.Align.CENTER)
+        # Segmented Navigation Pills
+        nav_track = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
+        nav_track.add_css_class("nav-track")
+        nav_track.set_valign(Gtk.Align.CENTER)
         self.tab_btns: dict[str, Gtk.Button] = {}
         for tid, key in (("explore", "tab_explore"), ("installed", "tab_installed"), ("updates", "tab_updates")):
             b = Gtk.Button(label=self.t(key))
             b.add_css_class("nav-pill")
             b.connect("clicked", lambda _btn, t_id=tid: self.switch_tab(t_id))
-            nav.append(b)
+            nav_track.append(b)
             self.tab_btns[tid] = b
-        topbar.append(nav)
-        root.append(topbar)
+        topbar.append(nav_track)
+
+        topbar_clamp.set_child(topbar)
+        topbar_wrap.append(topbar_clamp)
+        root.append(topbar_wrap)
 
         # === MAIN CONTENT STACK ===
         self.stack = Gtk.Stack()
@@ -883,10 +1010,14 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
         self.stack.add_named(self._build_updates_page(), "updates")
         root.append(self.stack)
 
-        # === BOTTOM OPERATION DRAWER (progress + live log) ===
-        self.op_drawer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        # === BOTTOM OPERATION DRAWER (clamped width) ===
+        self.op_drawer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         self.op_drawer.add_css_class("op-drawer")
         self.op_drawer.set_visible(False)
+
+        op_clamp = Adw.Clamp()
+        op_clamp.set_maximum_size(1200)
+        op_inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
 
         op_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         self.op_spinner = Gtk.Spinner()
@@ -912,14 +1043,14 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
         op_row.append(self.btn_toggle_log)
         op_row.append(self.btn_cancel_op)
         op_row.append(self.btn_close_drawer)
-        self.op_drawer.append(op_row)
+        op_inner.append(op_row)
 
         self.op_progress = Gtk.ProgressBar()
-        self.op_drawer.append(self.op_progress)
+        op_inner.append(self.op_progress)
 
         self.log_scroll = Gtk.ScrolledWindow()
-        self.log_scroll.set_min_content_height(155)
-        self.log_scroll.set_max_content_height(210)
+        self.log_scroll.set_min_content_height(150)
+        self.log_scroll.set_max_content_height(200)
         self.log_scroll.set_visible(False)
         self.log_view = Gtk.TextView()
         self.log_view.set_editable(False)
@@ -928,35 +1059,61 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
         self.log_view.add_css_class("op-log")
         self.log_buf = self.log_view.get_buffer()
         self.log_scroll.set_child(self.log_view)
-        self.op_drawer.append(self.log_scroll)
+        op_inner.append(self.log_scroll)
 
+        op_clamp.set_child(op_inner)
+        self.op_drawer.append(op_clamp)
         root.append(self.op_drawer)
         self.set_content(root)
 
         self.refresh_installed_state()
         self.switch_tab("explore")
-        # Background check for updates count
         threading.Thread(target=self._bg_check_updates, daemon=True).start()
+
+    def _on_key_pressed(self, _ctrl, keyval, _keycode, state):
+        ctrl = bool(state & Gdk.ModifierType.CONTROL_MASK)
+        if ctrl and keyval in (Gdk.KEY_k, Gdk.KEY_K, Gdk.KEY_f, Gdk.KEY_F):
+            self.search_entry.grab_focus()
+            return True
+        if keyval == Gdk.KEY_Escape and self.search_entry.get_text().strip():
+            self.search_entry.set_text("")
+            return True
+        return False
 
     def t(self, key: str) -> str:
         return STRINGS.get(self.lang, STRINGS["en"])[key]
 
-    def _build_explore_page(self) -> Gtk.Widget:
+    def _wrap_page(self, content: Gtk.Widget) -> Gtk.ScrolledWindow:
+        """Scrollable clamped container that prevents cards from stretching horizontally or vertically."""
         scroll = Gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        clamp = Adw.Clamp()
+        clamp.set_maximum_size(1200)
+        clamp.set_tightening_threshold(900)
+        clamp.set_valign(Gtk.Align.START)
+        clamp.set_child(content)
+        scroll.set_child(clamp)
+        return scroll
 
+    def _build_explore_page(self) -> Gtk.Widget:
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        box.set_valign(Gtk.Align.START)
         box.set_margin_top(22)
-        box.set_margin_bottom(26)
-        box.set_margin_start(26)
-        box.set_margin_end(26)
+        box.set_margin_bottom(28)
+        box.set_margin_start(24)
+        box.set_margin_end(24)
 
         hero = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         hero.add_css_class("hero-card")
+        hero.set_valign(Gtk.Align.START)
+
+        hk = Gtk.Label(label=self.t("hero_kicker"), xalign=0)
+        hk.add_css_class("hero-kicker")
         ht = Gtk.Label(label=self.t("hero_title"), xalign=0)
         ht.add_css_class("hero-title")
         hs = Gtk.Label(label=self.t("hero_sub"), xalign=0, wrap=True)
         hs.add_css_class("hero-sub")
+        hero.append(hk)
         hero.append(ht)
         hero.append(hs)
 
@@ -973,27 +1130,32 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
         hero.append(cat_row)
         box.append(hero)
 
+        sec = Gtk.Label(label=self.t("section_featured").upper(), xalign=0)
+        sec.add_css_class("section-lbl")
+        box.append(sec)
+
+        # FlowBox pinned to START both vertically and horizontally so 1-2 cards NEVER stretch across the window!
         self.explore_flow = Gtk.FlowBox()
         self.explore_flow.set_selection_mode(Gtk.SelectionMode.NONE)
         self.explore_flow.set_homogeneous(True)
-        self.explore_flow.set_min_children_per_line(2)
+        self.explore_flow.set_valign(Gtk.Align.START)
+        self.explore_flow.set_halign(Gtk.Align.START)
+        self.explore_flow.set_vexpand(False)
+        self.explore_flow.set_min_children_per_line(1)
         self.explore_flow.set_max_children_per_line(3)
         self.explore_flow.set_column_spacing(14)
         self.explore_flow.set_row_spacing(14)
         box.append(self.explore_flow)
 
-        scroll.set_child(box)
-        return scroll
+        return self._wrap_page(box)
 
     def _build_search_page(self) -> Gtk.Widget:
-        scroll = Gtk.ScrolledWindow()
-        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        box.set_margin_top(20)
-        box.set_margin_bottom(24)
-        box.set_margin_start(26)
-        box.set_margin_end(26)
+        box.set_valign(Gtk.Align.START)
+        box.set_margin_top(22)
+        box.set_margin_bottom(28)
+        box.set_margin_start(24)
+        box.set_margin_end(24)
 
         hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         self.search_spinner = Gtk.Spinner()
@@ -1006,7 +1168,10 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
         self.search_flow = Gtk.FlowBox()
         self.search_flow.set_selection_mode(Gtk.SelectionMode.NONE)
         self.search_flow.set_homogeneous(True)
-        self.search_flow.set_min_children_per_line(2)
+        self.search_flow.set_valign(Gtk.Align.START)
+        self.search_flow.set_halign(Gtk.Align.START)
+        self.search_flow.set_vexpand(False)
+        self.search_flow.set_min_children_per_line(1)
         self.search_flow.set_max_children_per_line(3)
         self.search_flow.set_column_spacing(14)
         self.search_flow.set_row_spacing(14)
@@ -1014,22 +1179,19 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
 
         self.lbl_no_results = Gtk.Label(label=self.t("no_results"))
         self.lbl_no_results.add_css_class("hero-sub")
-        self.lbl_no_results.set_margin_top(30)
+        self.lbl_no_results.set_margin_top(28)
         self.lbl_no_results.set_visible(False)
         box.append(self.lbl_no_results)
 
-        scroll.set_child(box)
-        return scroll
+        return self._wrap_page(box)
 
     def _build_installed_page(self) -> Gtk.Widget:
-        scroll = Gtk.ScrolledWindow()
-        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        box.set_margin_top(20)
-        box.set_margin_bottom(24)
-        box.set_margin_start(26)
-        box.set_margin_end(26)
+        box.set_valign(Gtk.Align.START)
+        box.set_margin_top(22)
+        box.set_margin_bottom(28)
+        box.set_margin_start(24)
+        box.set_margin_end(24)
 
         hdr_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         ht_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
@@ -1052,20 +1214,18 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
         box.append(hdr_row)
 
         self.installed_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.installed_list.set_valign(Gtk.Align.START)
         box.append(self.installed_list)
 
-        scroll.set_child(box)
-        return scroll
+        return self._wrap_page(box)
 
     def _build_updates_page(self) -> Gtk.Widget:
-        scroll = Gtk.ScrolledWindow()
-        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
-        box.set_margin_top(20)
-        box.set_margin_bottom(24)
-        box.set_margin_start(26)
-        box.set_margin_end(26)
+        box.set_valign(Gtk.Align.START)
+        box.set_margin_top(22)
+        box.set_margin_bottom(28)
+        box.set_margin_start(24)
+        box.set_margin_end(24)
 
         hero = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
         hero.add_css_class("hero-card")
@@ -1097,10 +1257,10 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
         box.append(self.lbl_updates_status)
 
         self.updates_list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.updates_list_box.set_valign(Gtk.Align.START)
         box.append(self.updates_list_box)
 
-        scroll.set_child(box)
-        return scroll
+        return self._wrap_page(box)
 
     def _clear_container(self, container: Gtk.Widget):
         child = container.get_first_child()
@@ -1119,21 +1279,29 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
 
         card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
         card.add_css_class("app-card")
-        card.set_hexpand(True)
+        card.set_valign(Gtk.Align.START)
+        card.set_halign(Gtk.Align.START)
+        card.set_hexpand(False)
+        card.set_vexpand(False)
+        card.set_size_request(362, 138)
 
-        # Left: app icon tile
-        icon_w = make_icon_widget(pkg, name, item.get("icon", ""), self.icon_theme, self.desktop_icons, size=38)
-        icon_w.set_valign(Gtk.Align.START)
+        # Left: crisp brand-tinted icon tile
+        icon_w = make_icon_widget(
+            pkg, name, item.get("icon", ""), self.icon_theme, self.desktop_icons,
+            size=34, tint_cls=item.get("tint", "")
+        )
         card.append(icon_w)
 
-        # Right: title + badge + description + Install/Remove button underneath
+        # Right: title + badge + description + Install/Remove button cleanly underneath
         col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
         col.set_hexpand(True)
+        col.set_valign(Gtk.Align.FILL)
 
         top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         lbl_name = Gtk.Label(label=name, xalign=0)
         lbl_name.add_css_class("app-title")
         lbl_name.set_ellipsize(Pango.EllipsizeMode.END)
+        lbl_name.set_max_width_chars(18)
         lbl_name.set_hexpand(True)
         top.append(lbl_name)
 
@@ -1147,6 +1315,7 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
             lbl_desc = Gtk.Label(label=desc, xalign=0, wrap=True)
             lbl_desc.add_css_class("app-desc")
             lbl_desc.set_lines(2)
+            lbl_desc.set_max_width_chars(32)
             lbl_desc.set_ellipsize(Pango.EllipsizeMode.END)
             col.append(lbl_desc)
 
@@ -1154,17 +1323,15 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
             sub_txt = pkg if not item.get("version") else f"{pkg} · {item['version']}"
             lbl_pkg = Gtk.Label(label=sub_txt, xalign=0)
             lbl_pkg.add_css_class("app-pkg")
+            lbl_pkg.set_max_width_chars(30)
             lbl_pkg.set_ellipsize(Pango.EllipsizeMode.END)
             col.append(lbl_pkg)
 
-        # Spacer pushes action button cleanly to bottom of card
-        spacer = Gtk.Box()
-        spacer.set_vexpand(True)
-        col.append(spacer)
-
-        # Action row right under the title/description
+        # Action row directly under title/description (no awkward vertical stretch)
         act = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        act.set_margin_top(6)
+        act.set_margin_top(8)
+        act.set_valign(Gtk.Align.END)
+        act.set_vexpand(True)
 
         if is_inst:
             b_rem = Gtk.Button(label=self.t("remove"))
@@ -1173,7 +1340,6 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
             b_rem.connect("clicked", lambda _b, p=pkg: self.run_package_op("remove", p))
             act.append(b_rem)
 
-            # Quick "Open" button if a .desktop file exists
             df_name = item.get("desktop") or ""
             df_path = (Path("/usr/share/applications") / df_name) if df_name else self.desktop_files.get(
                 re.sub(r"(-bin|-git|-desktop|-launcher)$", "", pkg.lower())
@@ -1184,7 +1350,8 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
                 b_open.connect("clicked", lambda _b, d=df_path: self.launch_desktop(d))
                 act.append(b_open)
 
-            inst_b = Gtk.Label(label="✓ " + self.t("installed_badge"))
+            inst_b = Gtk.Label(label="✓")
+            inst_b.set_tooltip_text(self.t("installed_badge"))
             inst_b.add_css_class("badge-installed")
             inst_b.set_halign(Gtk.Align.END)
             inst_b.set_hexpand(True)
@@ -1229,6 +1396,7 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
                 "desc": app["desc_ru"],
                 "desc_en": app["desc_en"],
                 "icon": app["icon"],
+                "tint": app.get("tint", ""),
                 "desktop": app.get("desktop", ""),
                 "votes": None,
                 "version": self.installed.get(app["pkg"], ""),
@@ -1316,8 +1484,9 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
 
             feat = FEATURED_BY_PKG.get(pkg)
             icon_key = feat["icon"] if feat else ""
+            tint = feat.get("tint", "") if feat else ""
             disp = feat["name"] if feat else pkg
-            row.append(make_icon_widget(pkg, disp, icon_key, self.icon_theme, self.desktop_icons, size=30))
+            row.append(make_icon_widget(pkg, disp, icon_key, self.icon_theme, self.desktop_icons, size=30, tint_cls=tint))
 
             mid = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             mid.set_hexpand(True)
@@ -1364,7 +1533,17 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
             row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
             row.add_css_class("list-row-card")
             feat = FEATURED_BY_PKG.get(pkg)
-            row.append(make_icon_widget(pkg, feat["name"] if feat else pkg, feat["icon"] if feat else "", self.icon_theme, self.desktop_icons, size=28))
+            row.append(
+                make_icon_widget(
+                    pkg,
+                    feat["name"] if feat else pkg,
+                    feat["icon"] if feat else "",
+                    self.icon_theme,
+                    self.desktop_icons,
+                    size=28,
+                    tint_cls=feat.get("tint", "") if feat else "",
+                )
+            )
             mid = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             mid.set_hexpand(True)
             mid.set_valign(Gtk.Align.CENTER)
