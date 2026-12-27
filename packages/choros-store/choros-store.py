@@ -7,6 +7,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -85,6 +86,7 @@ STRINGS = {
         "done_remove": "✓ {pkg} удалён",
         "done_update": "✓ Все пакеты обновлены",
         "err_op": "✗ Ошибка операции (код {rc})",
+        "err_auth": "✗ Отменено пользователем или неверный пароль",
         "show_log": "Лог",
         "hide_log": "Скрыть лог",
         "cancel": "Отмена",
@@ -128,6 +130,7 @@ STRINGS = {
         "done_remove": "✓ {pkg} removed",
         "done_update": "✓ All packages updated",
         "err_op": "✗ Operation failed (exit code {rc})",
+        "err_auth": "✗ Authentication cancelled or wrong password",
         "show_log": "Log",
         "hide_log": "Hide Log",
         "cancel": "Cancel",
@@ -1593,6 +1596,9 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
             self.op_label.set_label(self.t("busy_update"))
 
         self._render_explore()
+        self.btn_update_all.set_sensitive(False)
+        if self.current_tab == "installed":
+            self._render_installed()
 
         def pulse():
             if not self.busy:
@@ -1616,13 +1622,34 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
             askpass = self._find_askpass()
             if askpass:
                 env["SUDO_ASKPASS"] = askpass
+                # Authenticate once up front via our GTK4 dialog so cancel/wrong password fails cleanly
+                auth = subprocess.run(
+                    ["sudo", "-A", "-v"],
+                    env=env,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                )
+                if auth.returncode != 0:
+                    if auth.stderr:
+                        GLib.idle_add(self._append_log, auth.stderr)
+                    GLib.idle_add(self._on_op_finished, action, pkg, -2)
+                    return
 
             has_yay = bool(shutil.which("yay"))
             if has_yay:
-                sudo_flags = "--sudoflags=-A" if askpass else ""
-                base = ["yay", "--noconfirm", "--answerdiff=None", "--answerclean=None"]
-                if sudo_flags:
-                    base.append(sudo_flags)
+                base = [
+                    "yay",
+                    "--noconfirm",
+                    "--sudoloop",
+                    "--answerdiff=None",
+                    "--answerclean=None",
+                    "--answeredit=None",
+                    "--answerupgrade=None",
+                ]
+                if askpass:
+                    base += ["--sudoflags", "-A"]
                 if action == "install":
                     cmd = base + ["-S", "--needed", pkg]
                 elif action == "remove":
@@ -1649,6 +1676,7 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
                     errors="replace",
                     env=env,
                     bufsize=1,
+                    start_new_session=True,
                 )
                 self.active_proc = proc
                 for line in proc.stdout:
@@ -1674,6 +1702,7 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
         self.op_spinner.stop()
         self.btn_cancel_op.set_visible(False)
         self.btn_close_drawer.set_visible(True)
+        self.btn_update_all.set_sensitive(True)
         self.op_progress.set_fraction(1.0 if rc == 0 else 0.0)
         if rc == 0:
             if action == "install":
@@ -1682,6 +1711,8 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
                 self.op_label.set_label(self.t("done_remove").format(pkg=pkg))
             else:
                 self.op_label.set_label(self.t("done_update"))
+        elif rc == -2:
+            self.op_label.set_label(self.t("err_auth"))
         else:
             self.op_label.set_label(self.t("err_op").format(rc=rc))
             self.log_scroll.set_visible(True)
@@ -1698,9 +1729,12 @@ class ChorosStoreWindow(Adw.ApplicationWindow):
     def on_cancel_op(self, _btn):
         if self.active_proc and self.active_proc.poll() is None:
             try:
-                self.active_proc.terminate()
+                os.killpg(os.getpgid(self.active_proc.pid), signal.SIGTERM)
             except Exception:
-                pass
+                try:
+                    self.active_proc.terminate()
+                except Exception:
+                    pass
 
 
 class ChorosStoreApp(Adw.Application):
